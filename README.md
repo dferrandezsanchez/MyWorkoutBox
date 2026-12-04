@@ -120,7 +120,9 @@ Cada membresía tiene un único rol dentro de su tenant:
 | `ADMIN` | Gestión del centro y acceso a los modos administración y entrenador. Puede hacer administradores a otros miembros del equipo (el centro siempre conserva al menos un administrador activo). |
 | `TRAINER` | Acceso exclusivo al modo entrenador para registrar sesiones y consultar rendimiento. |
 
-Además del rol, el administrador puede dar a entrenadores concretos el permiso **Gestiona rutinas** para crear y editar plantillas y series de rutinas. Los administradores lo tienen siempre; el resto del equipo puede usarlas. Los cambios de rol se aplican en el servidor de inmediato; la interfaz se actualiza en el siguiente inicio de sesión.
+Además del rol, el administrador gestiona desde `/admin/trainers` (matriz **Permisos del equipo**) cuatro permisos por entrenador: **Clientes** (crear y editar), **Ejercicios** (crear y editar), **Rutinas** (plantillas) y **Planes** (programas A→B→C y plan asignado al cliente). Los administradores los tienen siempre; los entrenadores parten sin ninguno. Archivar, anonimizar y exportar clientes, la biblioteca de ejercicios, el estado activo/archivado y la gestión del equipo siguen siendo solo del administrador. Los cambios de rol y permisos se aplican en el servidor de inmediato; la interfaz se actualiza en el siguiente inicio de sesión.
+
+En el perfil del cliente, las sesiones recientes aparecen arriba con un resumen, y cada una permite **Repetir sesión** (crea una sesión nueva con los mismos ejercicios para el mismo u otro cliente) y **Guardar como rutina** (requiere el permiso de rutinas).
 
 El modo activo determina la interfaz mostrada, pero no modifica el rol ni los permisos del usuario. Un administrador puede cambiar al modo entrenador sin cerrar sesión.
 
