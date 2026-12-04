@@ -19,7 +19,7 @@ export function createClientsRouter(container: AppContainer): Router {
     }
   });
 
-  router.post('/', auth, adminOnly, async (req, res, next): Promise<void> => {
+  router.post('/', auth, async (req, res, next): Promise<void> => {
     try {
       res.status(201).json(await container.clients.create.execute(req.user!.tenantId, req.body, req.user!.userId));
     } catch (err) {
@@ -35,7 +35,7 @@ export function createClientsRouter(container: AppContainer): Router {
     }
   });
 
-  router.put('/:id', auth, adminOnly, async (req, res, next): Promise<void> => {
+  router.put('/:id', auth, async (req, res, next): Promise<void> => {
     try {
       res.status(200).json(await container.clients.update.execute(
         req.user!.tenantId,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PerformanceRecord, TrainingSessionExercise } from '@shared/types/api';
-import { formatPreviousSeries, formatSeries, newSeriesPrefill, routineLetter } from './routines';
+import { formatPreviousSeries, formatSeries, newSeriesPrefill, routineLetter, summarizeSession } from './routines';
 
 const base: PerformanceRecord = {
   id: 'r', clientId: 'c', exerciseId: 'e', trainerId: 't', trainerName: 'T', value: 60, unit: 'kg', repetitions: 10,
@@ -36,5 +36,30 @@ describe('routine helpers', () => {
     expect(newSeriesPrefill(item([today], previous))).toEqual({ copyFrom: today, reference: previous[1] });
     expect(newSeriesPrefill(item([today, today, today], previous)).reference).toBe(previous[1]);
     expect(newSeriesPrefill(item([]))).toEqual({ copyFrom: undefined, reference: undefined });
+  });
+});
+
+describe('summarizeSession', () => {
+  const ex = (name: string, series: PerformanceRecord[]) => ({ exercise: { name }, series });
+  const sets = (n: number, overrides: Partial<PerformanceRecord> = {}) => Array.from({ length: n }, (_, i) => rec(`s${i}`, overrides));
+
+  it('lists exercise, sets and repetitions', () => {
+    expect(summarizeSession([ex('Press banca', sets(4, { repetitions: 8 })), ex('Remo', sets(3))])).toBe('Press banca 4×8, Remo 3×10');
+  });
+
+  it('uses the most repeated repetitions, first on ties', () => {
+    expect(summarizeSession([ex('Sentadilla', [rec('1', { repetitions: 10 }), rec('2', { repetitions: 8 }), rec('3', { repetitions: 8 })])])).toBe('Sentadilla 3×8');
+    expect(summarizeSession([ex('Sentadilla', [rec('1', { repetitions: 10 }), rec('2', { repetitions: 8 })])])).toBe('Sentadilla 2×10');
+  });
+
+  it('falls back to value and unit without repetitions', () => {
+    expect(summarizeSession([ex('Plancha', sets(3, { unit: 'seconds', value: 45, repetitions: undefined }))])).toBe('Plancha 3×45 s');
+  });
+
+  it('caps at three exercises with a remainder and handles empty cases', () => {
+    const four = ['A', 'B', 'C', 'D', 'E'].map((name) => ex(name, sets(2)));
+    expect(summarizeSession(four)).toBe('A 2×10, B 2×10, C 2×10 +2 más');
+    expect(summarizeSession([ex('Dominadas', [])])).toBe('Dominadas');
+    expect(summarizeSession([])).toBe('');
   });
 });

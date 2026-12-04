@@ -5,7 +5,7 @@ import { authenticate } from '../middleware/authenticate';
 /**
  * Routine programs: reusable sequences of routine templates that clients can follow.
  * Any authenticated staff member can read them; writes are checked by the
- * routine-manager policy inside each use case (ADMIN, or TRAINER with canManageRoutines).
+ * permission policy inside each use case (ADMIN, or TRAINER with canManagePlans).
  */
 export function createRoutineProgramsRouter(container: AppContainer): Router {
   const router = Router();

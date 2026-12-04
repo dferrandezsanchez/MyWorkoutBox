@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Search, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Search, Users } from 'lucide-react';
 import AppShell from '@app/layout/AppShell';
 import Avatar from '@shared/components/Avatar';
-import { EmptyState, Panel, TextInput } from '@shared/components/ui';
-import { useClients } from '@features/clients/hooks/useClients';
-import type { Client } from '@shared/types/api';
+import { useCan } from '@features/auth/hooks/useCan';
+import ClientForm from '@features/clients/components/ClientForm';
+import { Button, Dialog, EmptyState, Panel, TextInput } from '@shared/components/ui';
+import { useClients, useCreateClient } from '@features/clients/hooks/useClients';
+import type { Client, CreateClientData } from '@shared/types/api';
 
 function age(birthDate: string): number {
   return Math.floor((Date.now() - new Date(birthDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000));
@@ -15,6 +17,9 @@ export default function TrainerClientsPage() {
   const navigate = useNavigate();
   const { data: clients = [], isLoading, isError } = useClients(undefined, false);
   const [query, setQuery] = useState('');
+  const canCreate = useCan('clients');
+  const createMutation = useCreateClient();
+  const [showCreate, setShowCreate] = useState(false);
 
   const activeClients = clients.filter((client) => client.status === 'ACTIVE');
   const normalized = query.trim().toLowerCase();
@@ -33,10 +38,16 @@ export default function TrainerClientsPage() {
           >
             <ChevronLeft size={19} />
           </button>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="eyebrow">Consulta</p>
             <h1 className="mt-1 text-3xl font-bold text-text-primary">Clientes</h1>
           </div>
+          {canCreate && (
+            <Button variant="primary" onClick={() => setShowCreate(true)} className="inline-flex shrink-0 items-center gap-2">
+              <Plus size={17} />
+              Nuevo cliente
+            </Button>
+          )}
         </div>
 
         <label className="relative block">
@@ -92,6 +103,20 @@ export default function TrainerClientsPage() {
           )}
         </section>
       </div>
+      {showCreate && (
+        <Dialog label="Crear cliente" onClose={() => setShowCreate(false)} className="max-w-md">
+          <p className="eyebrow mb-2">Nuevo perfil</p>
+          <h2 className="mb-5 text-xl font-bold text-text-primary">Crear cliente</h2>
+          <ClientForm
+            onSubmit={async (data) => {
+              await createMutation.mutateAsync(data as CreateClientData);
+              setShowCreate(false);
+            }}
+            submitLabel="Crear"
+            allowInitialMeasurement
+          />
+        </Dialog>
+      )}
     </AppShell>
   );
 }

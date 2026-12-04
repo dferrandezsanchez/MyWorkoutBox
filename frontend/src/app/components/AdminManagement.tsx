@@ -25,18 +25,18 @@ const toneClasses: Record<Tone, string> = {
  * floating button above the bottom navigation (thumb zone); from `lg` it sits in
  * the header. It is a single element, positioned per breakpoint.
  */
-export function AdminManagementHeader({ eyebrow, title, description, actionLabel, onAction }: { eyebrow: string; title: string; description: string; actionLabel: string; onAction: () => void }) {
+export function AdminManagementHeader({ eyebrow, title, description, actionLabel, onAction }: { eyebrow: string; title: string; description: string; actionLabel?: string; onAction?: () => void }) {
   return (
     <div className="relative">
       <PageHeader eyebrow={eyebrow} title={title} description={description} />
-      <button
+      {actionLabel && onAction && <button
         type="button"
         onClick={onAction}
         className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-contrast shadow-glow transition-[background-color,transform] duration-150 ease-out hover:bg-primary-hover active:scale-[0.97] focus-ring lg:absolute lg:bottom-auto lg:right-0 lg:top-0 lg:min-h-[44px] lg:text-sm lg:shadow-none"
       >
         <Plus size={20} strokeWidth={2.4} />
         {actionLabel}
-      </button>
+      </button>}
     </div>
   );
 }

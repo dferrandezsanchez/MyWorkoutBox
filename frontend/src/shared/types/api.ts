@@ -106,8 +106,11 @@ export interface Trainer {
   name: string;
   email: string;
   role: 'TRAINER' | 'ADMIN';
-  /** Explicit routine-management permission (ADMIN always can). */
+  /** Explicit permissions (ADMIN always can). */
+  canManageClients?: boolean;
+  canManageExercises?: boolean;
   canManageRoutines?: boolean;
+  canManagePlans?: boolean;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -116,7 +119,10 @@ export interface Trainer {
 /** PATCH /trainers/:id/access */
 export interface UpdateStaffAccessData {
   role?: 'TRAINER' | 'ADMIN';
+  canManageClients?: boolean;
+  canManageExercises?: boolean;
   canManageRoutines?: boolean;
+  canManagePlans?: boolean;
 }
 
 // Performance record (with trainerName resolved via JOIN)
@@ -286,11 +292,13 @@ export interface SessionStartOptions {
 }
 
 // POST /training-sessions
-export type StartSessionMode = 'free' | 'plan' | 'template';
+export type StartSessionMode = 'free' | 'plan' | 'template' | 'repeat';
 export interface StartSessionData {
   clientId: string;
   mode?: StartSessionMode;
   templateId?: string;
+  /** Required when mode is 'repeat': a completed session whose exercises are copied. */
+  sourceSessionId?: string;
 }
 
 // Export data for GDPR portability

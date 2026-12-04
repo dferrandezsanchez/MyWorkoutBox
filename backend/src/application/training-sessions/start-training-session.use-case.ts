@@ -6,19 +6,22 @@ import type {
   TrainingSessionRepository,
 } from '../../domain/repositories';
 import type { RoutineTemplate } from '../../domain/shared/entities';
-import { Status } from '../../domain/shared/enums';
+import { Status, TrainingSessionStatus } from '../../domain/shared/enums';
 import { badRequest, conflict, notFound } from '../../domain/shared/errors';
 import type { Clock } from '../ports';
 import { nextPlanItem } from './routine-rules';
 import { loadSessionDetail } from './session-detail';
 import type { StartSessionInput, StartSessionMode } from './session-dtos';
 
-const MODES: StartSessionMode[] = ['free', 'plan', 'template'];
+const MODES: StartSessionMode[] = ['free', 'plan', 'template', 'repeat'];
 
 interface SessionOrigin {
   template: RoutineTemplate | null;
   routinePlanId?: string;
   routinePlanPosition?: number;
+  /** Exercise ids to add, in order (mode repeat). */
+  exerciseIds?: string[];
+  sourceSessionId?: string;
 }
 
 export class StartTrainingSessionUseCase {
@@ -43,7 +46,7 @@ export class StartTrainingSessionUseCase {
     if (!client) throw notFound();
     if (client.status !== Status.ACTIVE) throw badRequest('El cliente no está activo');
 
-    const origin = await this.resolveOrigin(tenantId, clientId, mode, input.templateId);
+    const origin = await this.resolveOrigin(tenantId, clientId, mode, input.templateId, input.sourceSessionId);
 
     const session = await this.sessions.create({
       tenantId,
@@ -54,10 +57,10 @@ export class StartTrainingSessionUseCase {
       ...(origin.routinePlanId ? { routinePlanId: origin.routinePlanId, routinePlanPosition: origin.routinePlanPosition } : {}),
     });
 
-    if (origin.template) {
-      const exerciseIds = origin.template.exercises
-        .filter((item) => !item.exercise || item.exercise.status === Status.ACTIVE)
-        .map((item) => item.exerciseId);
+    const exerciseIds = origin.exerciseIds ?? origin.template?.exercises
+      .filter((item) => !item.exercise || item.exercise.status === Status.ACTIVE)
+      .map((item) => item.exerciseId);
+    if (exerciseIds) {
       // Sequential on purpose: the repository assigns positions incrementally.
       for (const exerciseId of [...new Set(exerciseIds)]) {
         await this.sessions.addExercise(session.id, exerciseId);
@@ -72,6 +75,7 @@ export class StartTrainingSessionUseCase {
       entityId: session.id,
       metadata: JSON.stringify({
         mode,
+        ...(origin.sourceSessionId ? { sourceSessionId: origin.sourceSessionId } : {}),
         ...(origin.template ? { templateId: origin.template.id } : {}),
         ...(origin.routinePlanId ? { routinePlanId: origin.routinePlanId, routinePlanPosition: origin.routinePlanPosition } : {}),
       }),
@@ -79,22 +83,38 @@ export class StartTrainingSessionUseCase {
     return loadSessionDetail(this.sessions, tenantId, session.id);
   }
 
-  private async resolveOrigin(tenantId: string, clientId: string, mode: StartSessionMode, templateId?: string): Promise<SessionOrigin> {
-    if (mode === 'plan') {
-      const plan = await this.plans.findActiveByClient(tenantId, clientId);
-      const item = plan ? nextPlanItem(plan) : null;
-      if (!plan || !item) throw badRequest('El cliente no tiene una serie de rutinas activa', ['mode']);
-      const template = item.template ?? await this.templates.findById(tenantId, item.templateId);
-      if (!template || template.status !== Status.ACTIVE) throw badRequest('La rutina que toca no está activa', ['mode']);
-      return { template, routinePlanId: plan.id, routinePlanPosition: item.position };
-    }
-    if (mode === 'template') {
-      if (!templateId || typeof templateId !== 'string') throw badRequest('La rutina es obligatoria', ['templateId']);
-      const template = await this.templates.findById(tenantId, templateId);
-      if (!template) throw notFound('Rutina no encontrada');
-      if (template.status !== Status.ACTIVE) throw badRequest('La rutina no está activa', ['templateId']);
-      return { template };
-    }
+  private async resolveOrigin(tenantId: string, clientId: string, mode: StartSessionMode, templateId?: string, sourceSessionId?: string): Promise<SessionOrigin> {
+    if (mode === 'repeat') return this.resolveRepeatOrigin(tenantId, sourceSessionId);
+    if (mode === 'plan') return this.resolvePlanOrigin(tenantId, clientId);
+    if (mode === 'template') return this.resolveTemplateOrigin(tenantId, templateId);
     return { template: null };
+  }
+
+  private async resolveRepeatOrigin(tenantId: string, sourceSessionId?: string): Promise<SessionOrigin> {
+    if (!sourceSessionId || typeof sourceSessionId !== 'string') throw badRequest('La sesión de origen es obligatoria', ['sourceSessionId']);
+    const source = await this.sessions.findDetail(tenantId, sourceSessionId);
+    if (!source) throw notFound('Sesión no encontrada');
+    if (source.status !== TrainingSessionStatus.COMPLETED) throw badRequest('Solo se puede repetir una sesión finalizada', ['sourceSessionId']);
+    const exerciseIds = source.exercises
+      .filter((item) => item.exercise.status === Status.ACTIVE)
+      .map((item) => item.exerciseId);
+    return { template: null, exerciseIds: [...new Set(exerciseIds)], sourceSessionId };
+  }
+
+  private async resolvePlanOrigin(tenantId: string, clientId: string): Promise<SessionOrigin> {
+    const plan = await this.plans.findActiveByClient(tenantId, clientId);
+    const item = plan ? nextPlanItem(plan) : null;
+    if (!plan || !item) throw badRequest('El cliente no tiene una serie de rutinas activa', ['mode']);
+    const template = item.template ?? await this.templates.findById(tenantId, item.templateId);
+    if (!template || template.status !== Status.ACTIVE) throw badRequest('La rutina que toca no está activa', ['mode']);
+    return { template, routinePlanId: plan.id, routinePlanPosition: item.position };
+  }
+
+  private async resolveTemplateOrigin(tenantId: string, templateId?: string): Promise<SessionOrigin> {
+    if (!templateId || typeof templateId !== 'string') throw badRequest('La rutina es obligatoria', ['templateId']);
+    const template = await this.templates.findById(tenantId, templateId);
+    if (!template) throw notFound('Rutina no encontrada');
+    if (template.status !== Status.ACTIVE) throw badRequest('La rutina no está activa', ['templateId']);
+    return { template };
   }
 }

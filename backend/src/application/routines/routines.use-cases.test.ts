@@ -21,10 +21,8 @@ import {
   SetClientRoutinePlanNextUseCase,
   SetRoutineTemplateStatusUseCase,
   UpdateRoutineTemplateUseCase,
-  isRoutineManager,
   normalizeClientRoutinePlanInput,
   normalizeRoutineTemplateInput,
-  requireRoutineManager,
 } from './index';
 
 const NOW = new Date('2026-11-20T10:00:00.000Z');
@@ -49,7 +47,7 @@ function template(id: string, status = Status.ACTIVE): RoutineTemplate {
 }
 
 function membership(role: Role, canManageRoutines = false, active = true): Membership {
-  return { id: 'm-1', userId: 'user-1', tenantId: TENANT, role, canManageRoutines, active, createdAt: NOW, updatedAt: NOW };
+  return { id: 'm-1', userId: 'user-1', tenantId: TENANT, role, canManageClients: false, canManageExercises: false, canManageRoutines, canManagePlans: canManageRoutines, active, createdAt: NOW, updatedAt: NOW };
 }
 
 const activeClient = { id: 'client-1', tenantId: TENANT, status: Status.ACTIVE } as Client;
@@ -105,24 +103,6 @@ function setup({
   const programs = { findById: vi.fn(async () => null) } as unknown as RoutineProgramRepository;
   return { memberships, exercises, templates, plans, clients, auditLogs, programs };
 }
-
-describe('routine permissions', () => {
-  it('lets admins and trainers with the permission manage routines', () => {
-    expect(isRoutineManager(membership(Role.ADMIN))).toBe(true);
-    expect(isRoutineManager(membership(Role.TRAINER, true))).toBe(true);
-    expect(isRoutineManager(membership(Role.TRAINER, false))).toBe(false);
-    expect(isRoutineManager(membership(Role.ADMIN, true, false))).toBe(false);
-    expect(isRoutineManager(null)).toBe(false);
-  });
-
-  it('requires an active membership in the tenant', async () => {
-    const { memberships } = setup({ member: null });
-    await expect(requireRoutineManager(memberships, TENANT, 'user-1')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const allowed = setup({ member: membership(Role.TRAINER, true) });
-    await expect(requireRoutineManager(allowed.memberships, TENANT, 'user-1')).resolves.toMatchObject({ role: Role.TRAINER });
-    expect(allowed.memberships.findActiveByUserAndTenant).toHaveBeenCalledWith('user-1', TENANT);
-  });
-});
 
 describe('routine input normalization', () => {
   it('trims and keeps the exercise order with optional targets', () => {

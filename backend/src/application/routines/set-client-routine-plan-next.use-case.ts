@@ -1,7 +1,7 @@
 import type { AuditLogRepository, ClientRepository, ClientRoutinePlanRepository, MembershipRepository } from '../../domain/repositories';
 import type { ClientRoutinePlan } from '../../domain/shared/entities';
 import { parseNextPosition } from './routine-dtos';
-import { requireRoutineManager } from './routine-permissions';
+import { requirePermission } from '../auth/permissions';
 import { findActivePlanOrThrow, findClientOrThrow } from './routine-rules';
 
 export class SetClientRoutinePlanNextUseCase {
@@ -14,7 +14,7 @@ export class SetClientRoutinePlanNextUseCase {
 
   /** Lets a manager choose which routine of the plan comes next. */
   async execute(tenantId: string, actorUserId: string, clientId: string, nextPosition: unknown): Promise<ClientRoutinePlan> {
-    await requireRoutineManager(this.memberships, tenantId, actorUserId);
+    await requirePermission(this.memberships, tenantId, actorUserId, 'plans');
     await findClientOrThrow(this.clients, tenantId, clientId);
     const plan = await findActivePlanOrThrow(this.plans, tenantId, clientId);
     const position = parseNextPosition(nextPosition, plan.items.length);

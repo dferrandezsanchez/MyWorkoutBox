@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { Button, PageHeader, Panel } from '@shared/components/ui';
 import { BrandMark } from '@shared/components/BrandLogo';
 import Avatar from '@shared/components/Avatar';
+import { useIsAdmin } from '@features/auth/hooks/useCan';
 import { useClient, useUpdateClient } from '@features/clients/hooks/useClients';
 
 export default function ClientEditPage() {
@@ -12,6 +13,7 @@ export default function ClientEditPage() {
 
   const { data: client, isLoading, isError } = useClient(id!);
   const updateMutation = useUpdateClient();
+  const isAdmin = useIsAdmin();
 
   if (isLoading) return <div className="min-h-dvh bg-background p-6 text-text-secondary">Cargando...</div>;
   if (isError || !client) {
@@ -61,7 +63,7 @@ export default function ClientEditPage() {
               await updateMutation.mutateAsync({ id: client.id, data });
               void navigate(-1);
             }}
-            showStatus
+            showStatus={isAdmin}
           />
         </Panel>
       </main>

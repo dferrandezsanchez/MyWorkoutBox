@@ -66,6 +66,7 @@ function createFakeContainer(): AppContainer {
       list: useCase([]),
       get: useCase({ id: 'routine-1' }),
       create: useCase({ id: 'routine-1' }),
+      createFromSession: useCase({ id: 'routine-2' }),
       update: useCase({ id: 'routine-1', name: 'Updated' }),
       setStatus: useCase({ id: 'routine-1', status: Status.INACTIVE }),
       getClientPlan: useCase(null),
@@ -186,6 +187,7 @@ describe('HTTP routes', () => {
     await request(app).get('/training-sessions?limit=4').set(auth).expect(200);
     await request(app).post('/training-sessions').set(auth).send({ clientId: 'client-1' }).expect(201);
     await request(app).post('/training-sessions').set(auth).send({ clientId: 'client-1', mode: 'template', templateId: 'tpl-1' }).expect(201);
+    await request(app).post('/training-sessions').set(auth).send({ clientId: 'client-1', mode: 'repeat', sourceSessionId: 'session-0' }).expect(201);
     await request(app).get('/clients/client-1/session-options').set(auth).expect(200, { plan: null, nextRoutine: null, templates: [] });
     await request(app).get('/training-sessions/session-1').set(auth).expect(200);
     await request(app).post('/training-sessions/session-1/exercises').set(auth).send({ exerciseId: 'exercise-1' }).expect(201);
@@ -203,6 +205,8 @@ describe('HTTP routes', () => {
 
     await request(app).get('/routines?includeInactive=true').set(auth).expect(200);
     await request(app).post('/routines').set(auth).send({ name: 'A', exercises: [] }).expect(201);
+    await request(app).post('/routines/from-session').set(auth).send({ sessionId: 'session-1', name: 'Sesión' }).expect(201);
+    expect(container.routines.createFromSession.execute).toHaveBeenCalledWith('tenant-1', expect.any(String), { sessionId: 'session-1', name: 'Sesión' });
     await request(app).get('/routines/routine-1').set(auth).expect(200);
     await request(app).put('/routines/routine-1').set(auth).send({ name: 'Updated', exercises: [] }).expect(200);
     await request(app).patch('/routines/routine-1/status').set(auth).send({ status: Status.INACTIVE }).expect(200);

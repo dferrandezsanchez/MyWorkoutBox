@@ -8,8 +8,9 @@ import {
   useUpdateStaffAccess,
   useUpdateTrainer,
 } from '@features/trainers/hooks/useTrainers';
+import { TrainerPermissionsMatrix } from '@features/trainers/components/TrainerPermissionsMatrix';
 import { getAuthUser } from '@features/auth/model/auth-store';
-import type { Trainer } from '@shared/types/api';
+import type { Trainer, UpdateStaffAccessData } from '@shared/types/api';
 import AppShell from '@app/layout/AppShell';
 import { AdminManagementHeader, IconAction, ManagementSection, ManagementSummary, RowActionsMenu, RowIcon } from '@app/components/AdminManagement';
 import { Button, ConfirmDialog, Dialog, EmptyState, StatusBadge, TextInput } from '@shared/components/ui';
@@ -68,39 +69,6 @@ function RoleBadge({ role }: { role: Trainer['role'] }) {
   );
 }
 
-function RoutinePermissionSwitch({
-  trainer,
-  pending,
-  onChange,
-}: {
-  trainer: Trainer;
-  pending: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  const admin = trainer.role === 'ADMIN';
-  const checked = admin || Boolean(trainer.canManageRoutines);
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={`Gestiona rutinas: ${trainer.name}`}
-      title={admin ? 'Los administradores siempre gestionan rutinas' : undefined}
-      disabled={admin || pending}
-      onClick={() => onChange(!checked)}
-      className="inline-flex min-h-[28px] items-center gap-2 rounded-full pr-1 text-xs font-medium text-text-secondary transition-opacity duration-150 disabled:cursor-not-allowed disabled:opacity-60 focus-ring"
-    >
-      <span
-        aria-hidden="true"
-        className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-150 ${checked ? 'bg-primary' : 'bg-white/15'}`}
-      >
-        <span className={`h-3 w-3 rounded-full bg-white shadow transition-transform duration-150 ${checked ? 'translate-x-3.5' : 'translate-x-0.5'}`} />
-      </span>
-      Gestiona rutinas
-    </button>
-  );
-}
-
 export default function TrainersAdminPage() {
   const { data: trainers, isLoading, isError } = useTrainers(true);
   const createMutation = useCreateTrainer();
@@ -120,6 +88,7 @@ export default function TrainersAdminPage() {
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [roleTarget, setRoleTarget] = useState<Trainer | null>(null);
   const [accessError, setAccessError] = useState<string | null>(null);
+  const [accessSuccess, setAccessSuccess] = useState<string | null>(null);
 
   const activeCount = trainers?.filter((trainer) => trainer.active).length ?? 0;
   const inactiveCount = trainers?.filter((trainer) => !trainer.active).length ?? 0;
@@ -201,10 +170,12 @@ export default function TrainersAdminPage() {
   const isAccessPending = (trainer: Trainer) =>
     accessMutation.isPending && accessMutation.variables?.id === trainer.id;
 
-  const changeAccess = async (trainer: Trainer, data: { role?: Trainer['role']; canManageRoutines?: boolean }) => {
+  const changeAccess = async (trainer: Trainer, data: UpdateStaffAccessData) => {
     setAccessError(null);
+    setAccessSuccess(null);
     try {
       await accessMutation.mutateAsync({ id: trainer.id, data });
+      setAccessSuccess(data.role ? `Rol de ${trainer.name} actualizado` : `Permisos de ${trainer.name} actualizados`);
     } catch (err) {
       setAccessError(getErrorMessage(err));
     }
@@ -253,6 +224,10 @@ export default function TrainersAdminPage() {
         <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-200">{accessError}</p>
       )}
 
+      {accessSuccess && (
+        <p role="status" className="rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary-soft">{accessSuccess}</p>
+      )}
+
       <ManagementSection title="Equipo técnico" meta={`${trainers?.length ?? 0} accesos`}>
         {!trainers || trainers.length === 0 ? (
           <div className="p-4">
@@ -275,11 +250,6 @@ export default function TrainersAdminPage() {
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <RoleBadge role={trainer.role} />
                     <StatusBadge status={trainer.active ? 'ACTIVE' : 'INACTIVE'} />
-                    <RoutinePermissionSwitch
-                      trainer={trainer}
-                      pending={isAccessPending(trainer)}
-                      onChange={(value) => void changeAccess(trainer, { canManageRoutines: value })}
-                    />
                     <span className="tabular text-xs text-text-muted">Alta {new Date(trainer.createdAt).toLocaleDateString('es-ES')}</span>
                   </div>
                 </div>
@@ -294,7 +264,7 @@ export default function TrainersAdminPage() {
                       {
                         label: isAdmin ? 'Quitar administrador' : 'Hacer administrador',
                         icon: isAdmin ? ShieldOff : ShieldCheck,
-                        onSelect: () => { setAccessError(null); setRoleTarget(trainer); },
+                        onSelect: () => { setAccessError(null); setAccessSuccess(null); setRoleTarget(trainer); },
                       },
                       {
                         label: trainer.active ? 'Desactivar acceso' : 'Activar acceso',
@@ -311,6 +281,14 @@ export default function TrainersAdminPage() {
           })
         )}
       </ManagementSection>
+
+      {trainers && trainers.length > 0 && (
+        <TrainerPermissionsMatrix
+          trainers={trainers}
+          isPending={isAccessPending}
+          onChange={(trainer, flags) => void changeAccess(trainer, flags)}
+        />
+      )}
 
       {(showCreate || editingTrainer) && (
         <Dialog label={showCreate ? 'Crear entrenador' : 'Editar entrenador'} onClose={closeDialogs} className="max-w-md">

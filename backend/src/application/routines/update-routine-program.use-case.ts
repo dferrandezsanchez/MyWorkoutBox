@@ -7,7 +7,7 @@ import type {
 } from '../../domain/repositories';
 import type { RoutineProgram } from '../../domain/shared/entities';
 import { normalizeRoutineProgramInput, type RoutineProgramInputDto } from './routine-dtos';
-import { requireRoutineManager } from './routine-permissions';
+import { requirePermission } from '../auth/permissions';
 import { assertPlanTemplatesAvailable, findProgramOrThrow } from './routine-rules';
 
 export class UpdateRoutineProgramUseCase {
@@ -24,7 +24,7 @@ export class UpdateRoutineProgramUseCase {
    * the change live; those whose next routine falls beyond the new length restart at 1.
    */
   async execute(tenantId: string, actorUserId: string, id: string, input: RoutineProgramInputDto): Promise<RoutineProgram> {
-    await requireRoutineManager(this.memberships, tenantId, actorUserId);
+    await requirePermission(this.memberships, tenantId, actorUserId, 'plans');
     await findProgramOrThrow(this.programs, tenantId, id);
     const data = normalizeRoutineProgramInput(input);
     await assertPlanTemplatesAvailable(this.templates, tenantId, data.templateIds);

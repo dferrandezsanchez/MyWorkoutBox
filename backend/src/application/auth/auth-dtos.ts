@@ -13,14 +13,35 @@ export interface PublicUser {
   name: string;
   email: string;
   role: Role;
-  /** Effective routine permission in the current tenant (always true for ADMIN). */
+  /** Effective permissions in the current tenant (always true for ADMIN). */
+  canManageClients: boolean;
+  canManageExercises: boolean;
   canManageRoutines: boolean;
+  canManagePlans: boolean;
   tenantId: string;
   organizationId: string;
 }
 
+export type EffectivePermissions = Pick<
+  PublicUser,
+  'canManageClients' | 'canManageExercises' | 'canManageRoutines' | 'canManagePlans'
+>;
+
+/** Effective permission flags: always true for ADMIN, the membership flag otherwise. */
+export function effectivePermissions(
+  membership: Pick<Membership, 'role'> & Partial<Pick<Membership, keyof EffectivePermissions>>,
+): EffectivePermissions {
+  const admin = membership.role === Role.ADMIN;
+  return {
+    canManageClients: admin || Boolean(membership.canManageClients),
+    canManageExercises: admin || Boolean(membership.canManageExercises),
+    canManageRoutines: admin || Boolean(membership.canManageRoutines),
+    canManagePlans: admin || Boolean(membership.canManagePlans),
+  };
+}
+
 export function canManageRoutines(membership: Pick<Membership, 'role' | 'canManageRoutines'>): boolean {
-  return membership.role === Role.ADMIN || Boolean(membership.canManageRoutines);
+  return effectivePermissions(membership).canManageRoutines;
 }
 
 export interface PublicTenant {

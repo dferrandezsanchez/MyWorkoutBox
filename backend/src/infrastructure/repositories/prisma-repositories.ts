@@ -152,7 +152,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
     return memberships.map(toMembership);
   }
 
-  async updateAccess(userId: string, tenantId: string, data: { role?: Role; canManageRoutines?: boolean }): Promise<Membership> {
+  async updateAccess(userId: string, tenantId: string, data: { role?: Role; canManageClients?: boolean; canManageExercises?: boolean; canManageRoutines?: boolean; canManagePlans?: boolean }): Promise<Membership> {
     return toMembership(await updateMembershipKeepingAnAdmin(userId, tenantId, data));
   }
 
@@ -172,7 +172,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
 async function updateMembershipKeepingAnAdmin(
   userId: string,
   tenantId: string,
-  data: { role?: Role; canManageRoutines?: boolean; active?: boolean },
+  data: { role?: Role; canManageClients?: boolean; canManageExercises?: boolean; canManageRoutines?: boolean; canManagePlans?: boolean; active?: boolean },
 ) {
   return runTransaction(async (tx) => {
     const countActiveAdmins = async () => {
@@ -551,7 +551,10 @@ function toMembership(membership: {
   userId: string;
   tenantId: string;
   role: string;
+  canManageClients: boolean;
+  canManageExercises: boolean;
   canManageRoutines: boolean;
+  canManagePlans: boolean;
   active: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -572,7 +575,10 @@ function toMembership(membership: {
     userId: membership.userId,
     tenantId: membership.tenantId,
     role: membership.role as Role,
+    canManageClients: membership.canManageClients,
+    canManageExercises: membership.canManageExercises,
     canManageRoutines: membership.canManageRoutines,
+    canManagePlans: membership.canManagePlans,
     active: membership.active,
     createdAt: membership.createdAt,
     updatedAt: membership.updatedAt,

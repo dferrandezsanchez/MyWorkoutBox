@@ -8,11 +8,15 @@ import TrainerClientsPage from './TrainerClientsPage';
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   useClients: vi.fn(),
+  canCreate: false,
 }));
+
+vi.mock('@features/auth/hooks/useCan', () => ({ useCan: () => mocks.canCreate }));
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('@app/layout/AppShell', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
-vi.mock('@features/clients/hooks/useClients', () => ({ useClients: mocks.useClients }));
+vi.mock('@features/clients/components/ClientForm', () => ({ default: () => <form aria-label="Formulario de cliente" /> }));
+vi.mock('@features/clients/hooks/useClients', () => ({ useClients: mocks.useClients, useCreateClient: () => ({ mutateAsync: vi.fn() }) }));
 
 const clientA: Client = {
   id: 'client-1',
@@ -37,6 +41,7 @@ const clientB: Client = {
 describe('TrainerClientsPage', () => {
   beforeEach(() => {
     mocks.navigate.mockReset();
+    mocks.canCreate = false;
     mocks.useClients.mockReturnValue({ data: [clientA, clientB], isLoading: false, isError: false });
   });
 
@@ -82,5 +87,18 @@ describe('TrainerClientsPage', () => {
     await user.type(screen.getByPlaceholderText('Buscar cliente'), 'Nadie');
 
     expect(screen.getByText('No se encontraron clientes')).toBeInTheDocument();
+  });
+
+  it('hides "Nuevo cliente" without the clients permission', () => {
+    render(<TrainerClientsPage />);
+    expect(screen.queryByRole('button', { name: /Nuevo cliente/ })).not.toBeInTheDocument();
+  });
+
+  it('shows "Nuevo cliente" and opens the form with the clients permission', async () => {
+    mocks.canCreate = true;
+    const user = userEvent.setup();
+    render(<TrainerClientsPage />);
+    await user.click(screen.getByRole('button', { name: /Nuevo cliente/ }));
+    expect(screen.getByRole('dialog', { name: 'Crear cliente' })).toBeInTheDocument();
   });
 });

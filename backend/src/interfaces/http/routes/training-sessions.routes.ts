@@ -27,6 +27,7 @@ export function createTrainingSessionsRouter(container: AppContainer): Router {
         clientId: req.body?.clientId,
         mode: req.body?.mode,
         templateId: req.body?.templateId,
+        sourceSessionId: req.body?.sourceSessionId,
       }));
     } catch (error) { next(error); }
   });

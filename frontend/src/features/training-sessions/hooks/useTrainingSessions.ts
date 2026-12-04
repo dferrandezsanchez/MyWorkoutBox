@@ -43,6 +43,20 @@ export function useStartSession() {
   });
 }
 
+/** Starts a new session copying the exercises (no series) of a completed one. */
+export function useRepeatSession() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ sourceSessionId, clientId }: { sourceSessionId: string; clientId: string }) =>
+      api.startSession({ clientId, mode: 'repeat', sourceSessionId }),
+    onSuccess: (session) => {
+      client.setQueryData(sessionKey(session.id), session);
+      client.setQueryData(['training-session', 'active'], session);
+      void client.invalidateQueries({ queryKey: ['training-sessions', 'trainer'] });
+    },
+  });
+}
+
 export function useSessionActions(id: string) {
   const client = useQueryClient();
   const refresh = async () => {

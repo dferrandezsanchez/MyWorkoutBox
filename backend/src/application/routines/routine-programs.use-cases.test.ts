@@ -45,7 +45,7 @@ function program(id: string, templateIds: string[], status = Status.ACTIVE): Rou
 }
 
 function membership(role: Role, canManageRoutines = false): Membership {
-  return { id: 'm-1', userId: 'user-1', tenantId: TENANT, role, canManageRoutines, active: true, createdAt: NOW, updatedAt: NOW };
+  return { id: 'm-1', userId: 'user-1', tenantId: TENANT, role, canManageClients: false, canManageExercises: false, canManageRoutines, canManagePlans: canManageRoutines, active: true, createdAt: NOW, updatedAt: NOW };
 }
 
 function client(id: string, firstName: string, status = Status.ACTIVE): Client {

@@ -2,7 +2,7 @@ import type { AuditLogRepository, MembershipRepository, RoutineTemplateRepositor
 import type { RoutineTemplate } from '../../domain/shared/entities';
 import { Status } from '../../domain/shared/enums';
 import { badRequest } from '../../domain/shared/errors';
-import { requireRoutineManager } from './routine-permissions';
+import { requirePermission } from '../auth/permissions';
 import { findTemplateOrThrow } from './routine-rules';
 
 export class SetRoutineTemplateStatusUseCase {
@@ -13,7 +13,7 @@ export class SetRoutineTemplateStatusUseCase {
   ) {}
 
   async execute(tenantId: string, actorUserId: string, id: string, status: unknown): Promise<RoutineTemplate> {
-    await requireRoutineManager(this.memberships, tenantId, actorUserId);
+    await requirePermission(this.memberships, tenantId, actorUserId, 'routines');
     if (status !== Status.ACTIVE && status !== Status.INACTIVE) {
       throw badRequest('El estado no es válido', ['status']);
     }

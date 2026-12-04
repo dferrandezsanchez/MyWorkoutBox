@@ -4,8 +4,8 @@ import { Archive, ArchiveRestore, ChevronLeft, Info } from 'lucide-react';
 import AppShell from '@app/layout/AppShell';
 import { RoutineProgramClients } from '@features/routines/components/RoutineProgramClients';
 import { RoutineProgramForm } from '@features/routines/components/RoutineProgramForm';
+import { useCan } from '@features/auth/hooks/useCan';
 import {
-  useCanManageRoutines,
   useRoutineProgram,
   useRoutines,
   useSaveRoutineProgram,
@@ -28,7 +28,7 @@ export default function RoutineProgramEditorPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const modeQuery = location.search.includes('mode=admin') ? '?mode=admin' : '';
-  const canManage = useCanManageRoutines();
+  const canManage = useCan('plans');
   const { data: program, isLoading, isError } = useRoutineProgram(id);
   const { data: templates = [], isLoading: isLoadingTemplates } = useRoutines();
   const save = useSaveRoutineProgram();

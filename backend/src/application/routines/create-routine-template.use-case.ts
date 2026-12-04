@@ -1,7 +1,7 @@
 import type { AuditLogRepository, ExerciseRepository, MembershipRepository, RoutineTemplateRepository } from '../../domain/repositories';
 import type { RoutineTemplate } from '../../domain/shared/entities';
 import { normalizeRoutineTemplateInput, type RoutineTemplateInputDto } from './routine-dtos';
-import { requireRoutineManager } from './routine-permissions';
+import { requirePermission } from '../auth/permissions';
 import { assertTemplateExercisesAvailable } from './routine-rules';
 
 export class CreateRoutineTemplateUseCase {
@@ -13,7 +13,7 @@ export class CreateRoutineTemplateUseCase {
   ) {}
 
   async execute(tenantId: string, actorUserId: string, input: RoutineTemplateInputDto): Promise<RoutineTemplate> {
-    await requireRoutineManager(this.memberships, tenantId, actorUserId);
+    await requirePermission(this.memberships, tenantId, actorUserId, 'routines');
     const data = normalizeRoutineTemplateInput(input);
     await assertTemplateExercisesAvailable(this.exercises, tenantId, data);
     const template = await this.templates.create({ ...data, tenantId, createdById: actorUserId });

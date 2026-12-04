@@ -49,8 +49,13 @@ export interface Membership {
   userId: string;
   tenantId: string;
   role: Role;
-  /** Explicit permission to manage routine templates and client plans. ADMIN always can. */
+  /** Explicit permissions for TRAINER memberships. ADMIN always has all of them. */
+  canManageClients: boolean;
+  canManageExercises: boolean;
+  /** Routine templates. */
   canManageRoutines: boolean;
+  /** Routine programs and client routine plans. */
+  canManagePlans: boolean;
   active: boolean;
   createdAt: Date;
   updatedAt: Date;

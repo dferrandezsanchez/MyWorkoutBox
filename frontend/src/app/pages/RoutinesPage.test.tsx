@@ -12,11 +12,11 @@ const mocks = vi.hoisted(() => ({
   canManage: vi.fn(),
 }));
 
+vi.mock('@features/auth/hooks/useCan', () => ({ useCan: (permission: string) => mocks.canManage(permission), useIsAdmin: () => true }));
 vi.mock('@app/layout/AppShell', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('@features/routines/hooks/useRoutines', () => ({
   useRoutines: mocks.useRoutines,
   useRoutinePrograms: mocks.useRoutinePrograms,
-  useCanManageRoutines: mocks.canManage,
 }));
 
 const squat = exerciseFixture('ex-1', 'Sentadilla');
@@ -91,6 +91,15 @@ describe('RoutinesPage', () => {
     expect(screen.queryByRole('button', { name: 'Nueva rutina' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Abrir Rutina B · Empuje' }));
     expect(screen.getByTestId('location')).toHaveTextContent('/routines/tpl-b');
+  });
+
+  it('splits permissions: routines for templates, plans for programs', async () => {
+    mocks.canManage.mockImplementation((permission: string) => permission === 'routines');
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Nueva rutina' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Programas' }));
+    expect(screen.queryByRole('button', { name: 'Nuevo programa' })).not.toBeInTheDocument();
   });
 
   it('searches by routine or exercise name and toggles archived routines', async () => {

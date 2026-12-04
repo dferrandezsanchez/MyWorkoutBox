@@ -27,9 +27,17 @@ export interface TenantOption {
   role: Role;
 }
 
+/** Granular permissions (always true for ADMIN). */
+export interface StaffPermissionFlags {
+  canManageClients?: boolean;
+  canManageExercises?: boolean;
+  canManageRoutines?: boolean;
+  canManagePlans?: boolean;
+}
+
 export interface LoginSuccessResponse {
   token: string;
-  user: { id: string; name: string; email: string; role: Role; tenantId: string; organizationId: string; canManageRoutines?: boolean };
+  user: { id: string; name: string; email: string; role: Role; tenantId: string; organizationId: string } & StaffPermissionFlags;
   tenant: ActiveTenant;
 }
 
@@ -41,13 +49,11 @@ export interface TenantSelectionResponse {
 
 export type LoginResponse = LoginSuccessResponse | TenantSelectionResponse;
 
-export interface AuthUser {
+export interface AuthUser extends StaffPermissionFlags {
   id: string;
   name: string;
   email: string;
   role: Role;
   tenantId: string;
   organizationId: string;
-  /** Can create/edit routine templates and client plans (always true for ADMIN). */
-  canManageRoutines?: boolean;
 }

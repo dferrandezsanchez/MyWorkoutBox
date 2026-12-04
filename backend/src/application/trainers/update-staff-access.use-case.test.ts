@@ -26,7 +26,7 @@ function staffUser(id: string, overrides: Partial<User> = {}): User {
 
 function staffMembership(userId: string, overrides: Partial<Membership> = {}, user = staffUser(userId)): Membership {
   return {
-    id: `membership-${userId}`, userId, tenantId: TENANT, role: Role.TRAINER, canManageRoutines: false,
+    id: `membership-${userId}`, userId, tenantId: TENANT, role: Role.TRAINER, canManageClients: false, canManageExercises: false, canManageRoutines: false, canManagePlans: false,
     active: true, createdAt: now, updatedAt: now, user, ...overrides,
   };
 }
@@ -52,6 +52,43 @@ function setup(target: Membership | null, activeAdmins = 2) {
 }
 
 describe('UpdateStaffAccessUseCase', () => {
+  it('grants several permissions at once and audits only what changed', async () => {
+    const { memberships, auditLogs, useCase } = setup(staffMembership('trainer-1', { canManageRoutines: true }));
+
+    const result = await useCase.execute(TENANT, ACTOR, 'trainer-1', {
+      canManageClients: true, canManageExercises: true, canManageRoutines: true, canManagePlans: false,
+    });
+
+    expect(memberships.updateAccess).toHaveBeenCalledWith('trainer-1', TENANT, { canManageClients: true, canManageExercises: true });
+    expect(result).toMatchObject({ canManageClients: true, canManageExercises: true, canManageRoutines: true, canManagePlans: false });
+    const log = vi.mocked(auditLogs.create).mock.calls[0][0];
+    expect(log.action).toBe('PERMISSION_CHANGE');
+    expect(JSON.parse(log.metadata!)).toEqual({
+      targetUserId: 'trainer-1',
+      before: { canManageClients: false, canManageExercises: false },
+      after: { canManageClients: true, canManageExercises: true },
+    });
+  });
+
+  it('does nothing when the permissions already match', async () => {
+    const { memberships, auditLogs, useCase } = setup(staffMembership('trainer-1', { canManagePlans: true }));
+    await useCase.execute(TENANT, ACTOR, 'trainer-1', { canManagePlans: true });
+    expect(memberships.updateAccess).not.toHaveBeenCalled();
+    expect(auditLogs.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['canManageClients', 'canManageExercises', 'canManagePlans'])('rejects a non-boolean %s', async (flag) => {
+    const { useCase } = setup(staffMembership('trainer-1'));
+    await expect(useCase.execute(TENANT, ACTOR, 'trainer-1', { [flag]: 'yes' } as never))
+      .rejects.toMatchObject({ code: 'BAD_REQUEST', fields: [flag] });
+  });
+
+  it('reports every permission as granted for an admin', async () => {
+    const { useCase } = setup(staffMembership('admin-2', { role: Role.ADMIN }), 2);
+    await expect(useCase.execute(TENANT, ACTOR, 'admin-2', { canManageClients: false }))
+      .resolves.toMatchObject({ canManageClients: true, canManageExercises: true, canManageRoutines: true, canManagePlans: true });
+  });
+
   it('promotes a trainer to admin and audits the role change', async () => {
     const { memberships, auditLogs, useCase } = setup(staffMembership('trainer-1'));
 

@@ -24,6 +24,11 @@ export async function createRoutine(data: RoutineTemplateInput): Promise<Routine
   return response.data;
 }
 
+export async function createRoutineFromSession(data: { sessionId: string; name: string }): Promise<RoutineTemplate> {
+  const response = await apiClient.post<RoutineTemplate>('/routines/from-session', data);
+  return response.data;
+}
+
 export async function updateRoutine(id: string, data: RoutineTemplateInput): Promise<RoutineTemplate> {
   const response = await apiClient.put<RoutineTemplate>(`/routines/${id}`, data);
   return response.data;
