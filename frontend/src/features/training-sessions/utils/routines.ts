@@ -82,3 +82,35 @@ export function newSeriesPrefill(item: TrainingSessionExercise): { copyFrom?: Pe
   const reference = previousSeriesFor(item);
   return { copyFrom: item.series.at(-1) ?? reference, reference };
 }
+
+const SUMMARY_MAX_EXERCISES = 3;
+
+/** Most repeated repetitions among the series (ties keep the earliest one). */
+function dominantRepetitions(series: PerformanceRecord[]): number | undefined {
+  const counts = new Map<number, number>();
+  for (const record of series) {
+    if (record.repetitions != null) counts.set(record.repetitions, (counts.get(record.repetitions) ?? 0) + 1);
+  }
+  let best: number | undefined;
+  let bestCount = 0;
+  for (const [reps, count] of counts) {
+    if (count > bestCount) { best = reps; bestCount = count; }
+  }
+  return best;
+}
+
+/** One exercise of a finished session: "Press banca 4×8", "Plancha 3×45 s" or just the name without series. */
+function summarizeExercise(item: Pick<TrainingSessionExercise, 'series'> & { exercise: { name: string } }): string {
+  const name = item.exercise.name;
+  if (item.series.length === 0) return name;
+  const reps = dominantRepetitions(item.series);
+  const detail = reps != null ? String(reps) : formatSeries(item.series[0]);
+  return `${name} ${item.series.length}×${detail}`;
+}
+
+/** Subtitle of a past session: "Press banca 4×8, Remo 3×10 +2 más". Empty when it has no exercises. */
+export function summarizeSession(exercises: Array<Pick<TrainingSessionExercise, 'series'> & { exercise: { name: string } }>): string {
+  const shown = exercises.slice(0, SUMMARY_MAX_EXERCISES).map(summarizeExercise).join(', ');
+  const rest = exercises.length - SUMMARY_MAX_EXERCISES;
+  return rest > 0 ? `${shown} +${rest} más` : shown;
+}

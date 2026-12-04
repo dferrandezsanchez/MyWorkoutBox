@@ -30,6 +30,18 @@ export function useRoutine(id: string) {
   });
 }
 
+export function useCreateRoutineFromSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { sessionId: string; name: string }) => api.createRoutineFromSession(data),
+    onSuccess: (routine) => {
+      queryClient.setQueryData(routineKey(routine.id), routine);
+      void queryClient.invalidateQueries({ queryKey: routinesKey });
+      invalidateDependents(queryClient);
+    },
+  });
+}
+
 export function useSaveRoutine() {
   const queryClient = useQueryClient();
   return useMutation({

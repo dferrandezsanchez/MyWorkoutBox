@@ -28,6 +28,14 @@ export function createRoutinesRouter(container: AppContainer): Router {
     }
   });
 
+  router.post('/from-session', auth, async (req, res, next): Promise<void> => {
+    try {
+      res.status(201).json(await container.routines.createFromSession.execute(req.user!.tenantId, req.user!.userId, req.body ?? {}));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/:id', auth, async (req, res, next): Promise<void> => {
     try {
       res.status(200).json(await container.routines.get.execute(req.user!.tenantId, req.params.id));

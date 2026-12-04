@@ -10,7 +10,11 @@ const mocks = vi.hoisted(() => ({
   createAsync: vi.fn(),
   updateAsync: vi.fn(),
   statusMutate: vi.fn(),
+  canEdit: true,
+  isAdmin: true,
 }));
+
+vi.mock('@features/auth/hooks/useCan', () => ({ useCan: () => mocks.canEdit, useIsAdmin: () => mocks.isAdmin }));
 
 vi.mock('@app/layout/AppShell', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('@features/exercises/hooks/useExercises', () => ({
@@ -51,6 +55,28 @@ describe('ExercisesAdminPage', () => {
     mocks.createAsync.mockReset();
     mocks.updateAsync.mockReset();
     mocks.statusMutate.mockReset();
+    mocks.canEdit = true;
+    mocks.isAdmin = true;
+  });
+
+  it('lets a trainer with the exercises permission create and edit but not archive or import', () => {
+    mocks.isAdmin = false;
+    render(<ExercisesAdminPage />);
+
+    expect(screen.getByRole('button', { name: /Nuevo ejercicio/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Editar Sentadilla' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Desactivar Sentadilla' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Añadir desde la biblioteca/ })).not.toBeInTheDocument();
+  });
+
+  it('is read-only for a trainer without the exercises permission', () => {
+    mocks.isAdmin = false;
+    mocks.canEdit = false;
+    render(<ExercisesAdminPage />);
+
+    expect(screen.queryByRole('button', { name: /Nuevo ejercicio/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar Sentadilla' })).not.toBeInTheDocument();
+    expect(screen.getByText('Sentadilla')).toBeInTheDocument();
   });
 
   it('groups the catalog by muscle group, leaving ungrouped exercises last', () => {

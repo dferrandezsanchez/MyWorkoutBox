@@ -1,5 +1,5 @@
 import type { AuditLogRepository, ClientRepository, ClientRoutinePlanRepository, MembershipRepository } from '../../domain/repositories';
-import { requireRoutineManager } from './routine-permissions';
+import { requirePermission } from '../auth/permissions';
 import { findActivePlanOrThrow, findClientOrThrow } from './routine-rules';
 
 export class RemoveClientRoutinePlanUseCase {
@@ -12,7 +12,7 @@ export class RemoveClientRoutinePlanUseCase {
 
   /** Deactivates the client's active plan (history is kept). */
   async execute(tenantId: string, actorUserId: string, clientId: string): Promise<void> {
-    await requireRoutineManager(this.memberships, tenantId, actorUserId);
+    await requirePermission(this.memberships, tenantId, actorUserId, 'plans');
     await findClientOrThrow(this.clients, tenantId, clientId);
     const plan = await findActivePlanOrThrow(this.plans, tenantId, clientId);
     await this.plans.deactivate(tenantId, plan.id);

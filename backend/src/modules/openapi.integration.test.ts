@@ -100,6 +100,7 @@ describe('OpenAPI documentation', () => {
       '/trainers/{id}',
       '/trainers/{id}/password',
       '/routines',
+      '/routines/from-session',
       '/routines/{id}',
       '/routines/{id}/status',
       '/clients/{id}/routine-plan',
@@ -144,13 +145,24 @@ describe('OpenAPI documentation', () => {
     expect(body.components.schemas.StaffAccessInput.properties).toHaveProperty('canManageRoutines');
     expect(body.components.schemas.Trainer.required).toContain('canManageRoutines');
     expect(body.components.schemas.User.required).toContain('canManageRoutines');
+    for (const flag of ['canManageClients', 'canManageExercises', 'canManagePlans']) {
+      expect(body.components.schemas.StaffAccessInput.properties).toHaveProperty(flag);
+      expect(body.components.schemas.Trainer.required).toContain(flag);
+      expect(body.components.schemas.User.required).toContain(flag);
+    }
+    expect(body.paths['/clients'].post['x-required-permission']).toBe('canManageClients');
+    expect(body.paths['/clients/{id}'].put['x-required-permission']).toBe('canManageClients');
+    expect(body.paths['/exercises'].post['x-required-permission']).toBe('canManageExercises');
+    expect(body.paths['/exercises/{id}'].put['x-required-permission']).toBe('canManageExercises');
+    expect(body.paths['/routines'].post['x-required-permission']).toBe('canManageRoutines');
+    expect(body.paths['/clients/{id}/routine-plan'].put['x-required-permission']).toBe('canManagePlans');
   });
 
   it('documents routine programs and plans that follow them', async () => {
     const { body } = await request(app).get('/openapi.json').expect(200);
-    expect(body.paths['/routine-programs'].post['x-required-permission']).toBe('canManageRoutines');
-    expect(body.paths['/routine-programs/{id}'].put['x-required-permission']).toBe('canManageRoutines');
-    expect(body.paths['/routine-programs/{id}/status'].patch['x-required-permission']).toBe('canManageRoutines');
+    expect(body.paths['/routine-programs'].post['x-required-permission']).toBe('canManagePlans');
+    expect(body.paths['/routine-programs/{id}'].put['x-required-permission']).toBe('canManagePlans');
+    expect(body.paths['/routine-programs/{id}/status'].patch['x-required-permission']).toBe('canManagePlans');
     expect(body.paths['/routine-programs/{id}'].get).not.toHaveProperty('x-required-permission');
     expect(body.paths['/routine-programs/{id}/clients'].get.operationId).toBe('listRoutineProgramClients');
     expect(body.components.schemas.RoutineProgramInput.required).toEqual(['name', 'templateIds']);

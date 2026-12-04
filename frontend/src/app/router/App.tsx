@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from '@features/auth/components/ProtectedRoute';
+import PermissionRoute from '@features/auth/components/PermissionRoute';
 
 const LoginPage = React.lazy(() => import('@app/pages/LoginPage'));
 const RootRedirectPage = React.lazy(() => import('@app/pages/RootRedirectPage'));
@@ -54,14 +55,20 @@ export default function App() {
             path="/clients/:id/exercises/:exerciseId"
             element={<ExerciseHistoryPage />}
           />
+
+          {/* Trainers with the matching permission */}
+          <Route element={<PermissionRoute permission="clients" />}>
+            <Route path="/admin/clients/:id" element={<ClientEditPage />} />
+          </Route>
+          <Route element={<PermissionRoute permission="exercises" />}>
+            <Route path="/admin/exercises" element={<ExercisesAdminPage />} />
+          </Route>
         </Route>
 
         {/* Protected routes — ADMIN only */}
         <Route element={<ProtectedRoute requiredRole="ADMIN" />}>
           <Route path="/admin" element={<DashboardPage />} />
           <Route path="/admin/clients" element={<ClientsAdminPage />} />
-          <Route path="/admin/clients/:id" element={<ClientEditPage />} />
-          <Route path="/admin/exercises" element={<ExercisesAdminPage />} />
           <Route path="/admin/trainers" element={<TrainersAdminPage />} />
           <Route path="/admin/settings" element={<TenantSettingsPage />} />
         </Route>

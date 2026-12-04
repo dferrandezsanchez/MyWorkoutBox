@@ -22,7 +22,7 @@ const user: User = {
 
 function membership(overrides: Partial<Membership> = {}): Membership {
   return {
-    id: 'membership-1', userId: user.id, tenantId: 'tenant-1', role: Role.TRAINER, canManageRoutines: false,
+    id: 'membership-1', userId: user.id, tenantId: 'tenant-1', role: Role.TRAINER, canManageClients: false, canManageExercises: false, canManageRoutines: false, canManagePlans: false,
     active: true, createdAt: now, updatedAt: now, user, ...overrides,
   };
 }

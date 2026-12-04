@@ -1,14 +1,18 @@
 import type { Membership, User } from '../../domain/shared/entities';
 import { Role } from '../../domain/shared/enums';
 import { badRequest } from '../../domain/shared/errors';
+import { effectivePermissions } from '../auth/auth-dtos';
 
 export interface TrainerUser {
   id: string;
   name: string;
   email: string;
   role: Role;
-  /** Effective routine permission: always true for ADMIN, membership flag for TRAINER. */
+  /** Effective permissions: always true for ADMIN, membership flags for TRAINER. */
+  canManageClients: boolean;
+  canManageExercises: boolean;
   canManageRoutines: boolean;
+  canManagePlans: boolean;
   active: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -33,8 +37,14 @@ export interface ResetTrainerPasswordInput {
 
 export interface UpdateStaffAccessInput {
   role?: Role;
+  canManageClients?: boolean;
+  canManageExercises?: boolean;
   canManageRoutines?: boolean;
+  canManagePlans?: boolean;
 }
+
+export const PERMISSION_FLAGS = ['canManageClients', 'canManageExercises', 'canManageRoutines', 'canManagePlans'] as const;
+export type PermissionFlag = (typeof PERMISSION_FLAGS)[number];
 
 export function isStaffRole(role: unknown): role is Role {
   return role === Role.ADMIN || role === Role.TRAINER;
@@ -47,7 +57,7 @@ export function toTrainerUser(user: User, membership?: Membership): TrainerUser 
     name: user.name,
     email: user.email,
     role,
-    canManageRoutines: role === Role.ADMIN || Boolean(membership?.canManageRoutines),
+    ...effectivePermissions({ role, ...membership }),
     active: Boolean(user.active && (membership?.active ?? true)),
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,

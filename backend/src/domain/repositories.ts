@@ -51,7 +51,7 @@ export interface MembershipRepository {
   /** All staff of a tenant (ADMIN and TRAINER memberships) with their user. */
   findStaff(tenantId: string, includeInactive: boolean): Promise<Membership[]>;
   /** Same last-admin guarantee as `updateActive`, applied to role changes. */
-  updateAccess(userId: string, tenantId: string, data: { role?: Role; canManageRoutines?: boolean }): Promise<Membership>;
+  updateAccess(userId: string, tenantId: string, data: { role?: Role; canManageClients?: boolean; canManageExercises?: boolean; canManageRoutines?: boolean; canManagePlans?: boolean }): Promise<Membership>;
   /** Active ADMIN memberships whose user is also active. */
   countActiveAdmins(tenantId: string): Promise<number>;
 }

@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, History, Play, TrendingUp, Trophy } from 'lucide-react';
+import { CalendarDays, Pencil, ChevronLeft, ChevronRight, ClipboardList, History, ListPlus, Play, Repeat, TrendingUp, Trophy } from 'lucide-react';
 import Avatar from '@shared/components/Avatar';
 import AppShell from '@app/layout/AppShell';
 import { Button, EmptyState, Panel, StatusBadge } from '@shared/components/ui';
@@ -7,13 +8,18 @@ import { ClientGoalCard } from '@features/clients/components/ClientGoalCard';
 import { useClient } from '@features/clients/hooks/useClients';
 import { MeasurementsSection } from '@features/measurements/components/MeasurementsSection';
 import { ClientRoutinePlanSection } from '@features/routines/components/ClientRoutinePlanSection';
-import { useCanManageRoutines } from '@features/routines/hooks/useRoutines';
+import { useCan } from '@features/auth/hooks/useCan';
 import { useCurrentPerformances } from '@features/performances/hooks/usePerformances';
 import { formatPerformance } from '@features/performances/utils/exerciseTemplates';
 import { getPerformanceTrend, getTrendBars } from '@features/performances/utils/performanceTrend';
 import { useActiveSession, useClientSessions, useStartSession } from '@features/training-sessions/hooks/useTrainingSessions';
+import { SaveSessionAsRoutineDialog } from '@features/routines/components/SaveSessionAsRoutineDialog';
+import { RepeatSessionDialog } from '@features/training-sessions/components/RepeatSessionDialog';
+import { summarizeSession } from '@features/training-sessions/utils/routines';
 import { useActiveTenant } from '@shared/tenant/useActiveTenant';
-import type { CurrentMark } from '@shared/types/api';
+import type { CurrentMark, TrainingSession } from '@shared/types/api';
+
+const SESSIONS_PREVIEW = 5;
 
 function calculateAge(birthDate: string): number {
   return Math.floor(
@@ -30,7 +36,8 @@ export default function ClientProfilePage() {
   const { id: clientId } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const canManageRoutines = useCanManageRoutines();
+  const canManagePlans = useCan('plans');
+  const canEditClient = useCan('clients');
 
   const { data: client, isLoading: isLoadingClient, isError: isErrorClient } = useClient(clientId!);
   const {
@@ -42,7 +49,15 @@ export default function ClientProfilePage() {
   const { data: clientSessions = [] } = useClientSessions(clientId!);
   const startSession = useStartSession();
   const { tenant } = useActiveTenant();
+  const canManageRoutines = useCan('routines');
   const measurementsEnabled = tenant?.measurementsEnabled ?? false;
+
+  const [showAllSessions, setShowAllSessions] = useState(false);
+  const [repeatSource, setRepeatSource] = useState<TrainingSession | null>(null);
+  const [saveSource, setSaveSource] = useState<TrainingSession | null>(null);
+  const visibleSessions = showAllSessions ? clientSessions : clientSessions.slice(0, SESSIONS_PREVIEW);
+  const withMarks = (currentPerformances ?? []).filter((item) => item.record != null);
+  const withoutMarks = (currentPerformances ?? []).filter((item) => item.record == null);
 
   const isLoading = isLoadingClient || isLoadingPerformances;
   const isError = isErrorClient || isErrorPerformances;
@@ -80,7 +95,15 @@ export default function ClientProfilePage() {
             <ChevronLeft size={18} />
             Volver
           </Button>
-          <StatusBadge status={client.status} />
+          <div className="flex items-center gap-2">
+            {canEditClient && (
+              <Button variant="secondary" onClick={() => navigate(`/admin/clients/${client.id}`)} className="inline-flex items-center gap-1.5">
+                <Pencil size={15} />
+                Editar cliente
+              </Button>
+            )}
+            <StatusBadge status={client.status} />
+          </div>
         </div>
 
         <Panel className="relative overflow-hidden p-5 sm:p-7">
@@ -120,9 +143,66 @@ export default function ClientProfilePage() {
           </Panel>
         </section>
 
+        <section>
+          <div className="mb-3 px-1">
+            <p className="eyebrow">Entrenamientos</p>
+            <h2 className="mt-1.5 text-xl font-bold text-text-primary">Sesiones anteriores</h2>
+          </div>
+          {clientSessions.length === 0 ? <EmptyState title="Sin sesiones finalizadas" /> : (
+            <>
+              <Panel className="overflow-hidden">
+                <div className="divide-y divide-white/[0.06]">
+                  {visibleSessions.map((session) => {
+                    const summary = summarizeSession(session.exercises) || 'Sin ejercicios';
+                    return (
+                      <div key={session.id} className="flex items-stretch transition-colors duration-150 hover:bg-white/[0.03]">
+                        <button type="button" onClick={() => navigate(`/trainer/sessions/${session.id}`)} className="group flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-left focus-ring sm:px-5">
+                          <span className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-background/60 text-text-secondary"><CalendarDays size={17} /></span>
+                            <span className="min-w-0">
+                              <span className="tabular block font-display font-bold text-text-primary">{new Date(session.startedAt).toLocaleDateString('es-ES')}<span className="ml-2 text-sm font-normal text-text-secondary">{session.trainerName}</span></span>
+                              <span className="tabular block truncate text-xs text-text-muted">{summary}</span>
+                            </span>
+                          </span>
+                          <ChevronRight size={18} className="shrink-0 text-text-muted transition-colors duration-150 group-hover:text-primary-soft" />
+                        </button>
+                        {canManageRoutines && (
+                          <button
+                            type="button"
+                            onClick={() => setSaveSource(session)}
+                            aria-label={`Guardar como rutina la sesión del ${new Date(session.startedAt).toLocaleDateString('es-ES')}`}
+                            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 px-3 text-sm font-semibold text-primary-soft transition-colors hover:bg-white/[0.04] focus-ring"
+                          >
+                            <ListPlus size={16} aria-hidden="true" />
+                            <span className="hidden whitespace-nowrap sm:inline">Guardar como rutina</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setRepeatSource(session)}
+                          aria-label={`Repetir sesión del ${new Date(session.startedAt).toLocaleDateString('es-ES')}`}
+                          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 px-3 text-sm font-semibold text-primary-soft transition-colors hover:bg-white/[0.04] focus-ring"
+                        >
+                          <Repeat size={16} aria-hidden="true" />
+                          <span className="hidden sm:inline">Repetir</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Panel>
+              {clientSessions.length > SESSIONS_PREVIEW && (
+                <Button variant="ghost" onClick={() => setShowAllSessions((value) => !value)} className="mt-2 min-h-11 w-full">
+                  {showAllSessions ? 'Ver menos' : `Ver todas (${clientSessions.length})`}
+                </Button>
+              )}
+            </>
+          )}
+        </section>
+
         <ClientRoutinePlanSection
           clientId={client.id}
-          canManage={canManageRoutines && client.status === 'ACTIVE'}
+          canManage={canManagePlans && client.status === 'ACTIVE'}
           onOpenRoutines={() => navigate(`/routines${location.search.includes('mode=admin') ? '?mode=admin' : ''}`)}
         />
 
@@ -140,49 +220,46 @@ export default function ClientProfilePage() {
           {!currentPerformances || currentPerformances.length === 0 ? (
             <EmptyState title="No hay ejercicios activos" />
           ) : (
-            <Panel className="divide-y divide-white/[0.06] overflow-hidden">
-              {currentPerformances.map((item) => (
-                <ExerciseMarkRow
-                  key={item.exerciseId}
-                  item={item}
-                  clientId={clientId!}
-                />
-              ))}
-            </Panel>
-          )}
-        </section>
-
-        <section>
-          <div className="mb-3 px-1">
-            <p className="eyebrow">Entrenamientos</p>
-            <h2 className="mt-1.5 text-xl font-bold text-text-primary">Sesiones anteriores</h2>
-          </div>
-          {clientSessions.length === 0 ? <EmptyState title="Sin sesiones finalizadas" /> : (
-            <Panel className="overflow-hidden">
-              <div className="divide-y divide-white/[0.06]">
-                {clientSessions.map((session) => {
-                  const series = session.exercises.reduce((total, item) => total + item.series.length, 0);
-                  return (
-                    <button key={session.id} onClick={() => navigate(`/trainer/sessions/${session.id}`)} className="group flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 ease-out hover:bg-white/[0.03] focus-ring sm:px-5">
-                      <span className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-background/60 text-text-secondary"><CalendarDays size={17} /></span>
-                        <span className="min-w-0">
-                          <span className="tabular block font-display font-bold text-text-primary">{new Date(session.startedAt).toLocaleDateString('es-ES')}</span>
-                          <span className="tabular text-xs text-text-muted">{session.exercises.length} ejercicios · {series} series</span>
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 items-center gap-2 text-sm text-text-secondary">
-                        <span className="hidden truncate min-[380px]:inline">{session.trainerName}</span>
-                        <ChevronRight size={18} className="text-text-muted transition-colors duration-150 group-hover:text-primary-soft" />
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Panel>
+            <div className="space-y-3">
+              {withMarks.length > 0 && (
+                <Panel className="divide-y divide-white/[0.06] overflow-hidden">
+                  {withMarks.map((item) => (
+                    <ExerciseMarkRow key={item.exerciseId} item={item} clientId={clientId!} />
+                  ))}
+                </Panel>
+              )}
+              {withoutMarks.length > 0 && (
+                <details className="group">
+                  <summary className="focus-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-1 text-sm font-semibold text-text-secondary">
+                    <ChevronRight size={16} aria-hidden="true" className="transition-transform group-open:rotate-90" />
+                    Sin marcas ({withoutMarks.length})
+                  </summary>
+                  <Panel className="mt-2 divide-y divide-white/[0.06] overflow-hidden">
+                    {withoutMarks.map((item) => (
+                      <ExerciseMarkRow key={item.exerciseId} item={item} clientId={clientId!} />
+                    ))}
+                  </Panel>
+                </details>
+              )}
+            </div>
           )}
         </section>
       </div>
+      {saveSource && (
+        <SaveSessionAsRoutineDialog
+          session={saveSource}
+          clientName={`${client.firstName} ${client.lastName}`.trim()}
+          onClose={() => setSaveSource(null)}
+          onOpenRoutine={(id) => void navigate(`/routines/${id}`)}
+        />
+      )}
+      {repeatSource && (
+        <RepeatSessionDialog
+          session={repeatSource}
+          onClose={() => setRepeatSource(null)}
+          onCreated={(created) => void navigate(`/trainer/sessions/${created.id}`)}
+        />
+      )}
     </AppShell>
   );
 }

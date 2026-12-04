@@ -18,7 +18,7 @@ export interface CompleteSessionInput {
   notes?: string;
 }
 
-export type StartSessionMode = 'free' | 'plan' | 'template';
+export type StartSessionMode = 'free' | 'plan' | 'template' | 'repeat';
 
 export interface StartSessionInput {
   clientId: string;
@@ -26,6 +26,8 @@ export interface StartSessionInput {
   mode?: StartSessionMode;
   /** Required when `mode` is `template`. */
   templateId?: string;
+  /** Required when `mode` is `repeat`: a COMPLETED session of the tenant whose exercises are copied. */
+  sourceSessionId?: string;
 }
 
 export interface SessionStartOptions {

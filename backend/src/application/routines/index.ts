@@ -1,5 +1,6 @@
 export * from './assign-client-routine-plan.use-case';
 export * from './create-routine-program.use-case';
+export * from './create-routine-template-from-session.use-case';
 export * from './create-routine-template.use-case';
 export * from './get-client-routine-plan.use-case';
 export * from './get-routine-program.use-case';
@@ -14,5 +15,4 @@ export * from './set-routine-template-status.use-case';
 export * from './update-routine-program.use-case';
 export * from './update-routine-template.use-case';
 export * from './routine-dtos';
-export * from './routine-permissions';
 export * from './routine-rules';

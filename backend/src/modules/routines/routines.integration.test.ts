@@ -51,7 +51,7 @@ beforeAll(async () => {
   await ensureTenantMembership(manager.id, Role.TRAINER);
   await prisma.userTenantMembership.update({
     where: { userId_tenantId: { userId: manager.id, tenantId: TEST_TENANT_ID } },
-    data: { canManageRoutines: true },
+    data: { canManageRoutines: true, canManagePlans: true },
   });
 
   const otherTenantId = await createIsolatedTenant(`routines_b_${runId.replace('-', '_')}`);

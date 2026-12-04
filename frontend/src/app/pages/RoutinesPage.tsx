@@ -4,7 +4,8 @@ import { Archive, Plus, Search } from 'lucide-react';
 import AppShell from '@app/layout/AppShell';
 import { RoutineCard } from '@features/routines/components/RoutineCard';
 import { RoutineProgramCard } from '@features/routines/components/RoutineProgramCard';
-import { useCanManageRoutines, useRoutinePrograms, useRoutines } from '@features/routines/hooks/useRoutines';
+import { useCan } from '@features/auth/hooks/useCan';
+import { useRoutinePrograms, useRoutines } from '@features/routines/hooks/useRoutines';
 import { Button, EmptyState, PageHeader, TextInput } from '@shared/components/ui';
 
 type RoutinesTab = 'rutinas' | 'programas';
@@ -19,7 +20,8 @@ export default function RoutinesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const modeQuery = searchParams.get('mode') === 'admin' ? '?mode=admin' : '';
   const tab: RoutinesTab = searchParams.get('tab') === 'programas' ? 'programas' : 'rutinas';
-  const canManage = useCanManageRoutines();
+  const canManageTemplates = useCan('routines');
+  const canManagePlans = useCan('plans');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const selectTab = (next: RoutinesTab) => {
@@ -50,7 +52,7 @@ export default function RoutinesPage() {
           description={isPrograms
             ? 'Secuencias de rutinas (A → B → C) que siguen varios clientes a la vez.'
             : 'Rutinas preparadas con sus ejercicios en orden, listas para asignar a cada cliente.'}
-          actions={canManage ? (
+          actions={(isPrograms ? canManagePlans : canManageTemplates) ? (
             <Button
               variant="primary"
               onClick={() => navigate(isPrograms ? `/routines/programs/new${modeQuery}` : `/routines/new${modeQuery}`)}
@@ -89,8 +91,8 @@ export default function RoutinesPage() {
 
         <div role="tabpanel" id={`routines-panel-${tab}`} aria-labelledby={`routines-tab-${tab}`} className="space-y-5">
           {isPrograms
-            ? <ProgramsTab canManage={canManage} onOpen={(id) => navigate(`/routines/programs/${id}${modeQuery}`)} />
-            : <TemplatesTab canManage={canManage} onOpen={(id) => navigate(`/routines/${id}${modeQuery}`)} />}
+            ? <ProgramsTab canManage={canManagePlans} onOpen={(id) => navigate(`/routines/programs/${id}${modeQuery}`)} />
+            : <TemplatesTab canManage={canManageTemplates} onOpen={(id) => navigate(`/routines/${id}${modeQuery}`)} />}
         </div>
       </div>
     </AppShell>

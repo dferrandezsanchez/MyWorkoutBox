@@ -1,8 +1,8 @@
 import type { AuditLogRepository, MembershipRepository } from '../../domain/repositories';
 import { Role } from '../../domain/shared/enums';
 import { badRequest, forbidden, lastAdminConflict, notFound } from '../../domain/shared/errors';
-import type { TrainerUser, UpdateStaffAccessInput } from './trainer-inputs';
-import { isStaffRole, toTrainerUser } from './trainer-inputs';
+import type { PermissionFlag, TrainerUser, UpdateStaffAccessInput } from './trainer-inputs';
+import { PERMISSION_FLAGS, isStaffRole, toTrainerUser } from './trainer-inputs';
 
 export { LAST_ADMIN_MESSAGE } from '../../domain/shared/errors';
 
@@ -18,13 +18,14 @@ export class UpdateStaffAccessUseCase {
     targetUserId: string,
     input: UpdateStaffAccessInput = {},
   ): Promise<TrainerUser> {
-    const { role, canManageRoutines } = validateInput(input);
+    const { role, flags } = validateInput(input);
 
     const membership = await this.memberships.findByUserAndTenant(targetUserId, tenantId);
     if (!membership || !membership.user || !isStaffRole(membership.role)) throw notFound();
 
     const roleChanges = role !== undefined && role !== membership.role;
-    const permissionChanges = canManageRoutines !== undefined && canManageRoutines !== membership.canManageRoutines;
+    const changedFlags = PERMISSION_FLAGS.filter((flag) => flags[flag] !== undefined && flags[flag] !== membership[flag]);
+    const permissionChanges = changedFlags.length > 0;
 
     // The last-admin invariant is checked first so a sole admin gets the more specific answer.
     // This is a fast path; the repository re-checks it atomically under a row lock.
@@ -41,7 +42,7 @@ export class UpdateStaffAccessUseCase {
 
     const updated = await this.memberships.updateAccess(targetUserId, tenantId, {
       ...(roleChanges ? { role } : {}),
-      ...(permissionChanges ? { canManageRoutines } : {}),
+      ...Object.fromEntries(changedFlags.map((flag) => [flag, flags[flag]])),
     });
 
     if (roleChanges) {
@@ -64,8 +65,8 @@ export class UpdateStaffAccessUseCase {
         entityId: membership.id,
         metadata: JSON.stringify({
           targetUserId,
-          before: { canManageRoutines: membership.canManageRoutines },
-          after: { canManageRoutines },
+          before: Object.fromEntries(changedFlags.map((flag) => [flag, membership[flag]])),
+          after: Object.fromEntries(changedFlags.map((flag) => [flag, flags[flag]])),
         }),
       });
     }
@@ -74,18 +75,35 @@ export class UpdateStaffAccessUseCase {
   }
 }
 
-function validateInput(input: UpdateStaffAccessInput | null): { role?: Role; canManageRoutines?: boolean } {
-  const { role, canManageRoutines } = (input ?? {}) as Record<string, unknown>;
+const FLAG_LABELS: Record<PermissionFlag, string> = {
+  canManageClients: 'clientes',
+  canManageExercises: 'ejercicios',
+  canManageRoutines: 'rutinas',
+  canManagePlans: 'planes',
+};
+
+function validateInput(input: UpdateStaffAccessInput | null): {
+  role?: Role;
+  flags: Partial<Record<PermissionFlag, boolean>>;
+} {
+  const raw = (input ?? {}) as Record<string, unknown>;
+  const { role } = raw;
 
   if (role !== undefined && !isStaffRole(role)) {
     throw badRequest('Rol no válido', ['role']);
   }
-  if (canManageRoutines !== undefined && typeof canManageRoutines !== 'boolean') {
-    throw badRequest('El permiso de rutinas debe ser verdadero o falso', ['canManageRoutines']);
+  const flags: Partial<Record<PermissionFlag, boolean>> = {};
+  for (const flag of PERMISSION_FLAGS) {
+    const value = raw[flag];
+    if (value === undefined) continue;
+    if (typeof value !== 'boolean') {
+      throw badRequest(`El permiso de ${FLAG_LABELS[flag]} debe ser verdadero o falso`, [flag]);
+    }
+    flags[flag] = value;
   }
-  if (role === undefined && canManageRoutines === undefined) {
-    throw badRequest('Indica el rol o el permiso de rutinas a cambiar');
+  if (role === undefined && Object.keys(flags).length === 0) {
+    throw badRequest('Indica el rol o los permisos a cambiar');
   }
 
-  return { role, canManageRoutines: canManageRoutines as boolean | undefined };
+  return { role: role as Role | undefined, flags };
 }

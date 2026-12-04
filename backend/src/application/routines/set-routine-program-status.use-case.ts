@@ -2,7 +2,7 @@ import type { AuditLogRepository, MembershipRepository, RoutineProgramRepository
 import type { RoutineProgram } from '../../domain/shared/entities';
 import { Status } from '../../domain/shared/enums';
 import { badRequest } from '../../domain/shared/errors';
-import { requireRoutineManager } from './routine-permissions';
+import { requirePermission } from '../auth/permissions';
 import { findProgramOrThrow } from './routine-rules';
 
 export class SetRoutineProgramStatusUseCase {
@@ -17,7 +17,7 @@ export class SetRoutineProgramStatusUseCase {
    * following it keep their plan working.
    */
   async execute(tenantId: string, actorUserId: string, id: string, status: unknown): Promise<RoutineProgram> {
-    await requireRoutineManager(this.memberships, tenantId, actorUserId);
+    await requirePermission(this.memberships, tenantId, actorUserId, 'plans');
     if (status !== Status.ACTIVE && status !== Status.INACTIVE) {
       throw badRequest('El estado no es válido', ['status']);
     }

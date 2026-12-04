@@ -17,7 +17,7 @@ const tenant = {
 
 function membership(overrides: Partial<Membership> = {}): Membership {
   return {
-    id: 'membership-1', userId: user.id, tenantId: tenant.id, role: Role.TRAINER, canManageRoutines: false,
+    id: 'membership-1', userId: user.id, tenantId: tenant.id, role: Role.TRAINER, canManageClients: false, canManageExercises: false, canManageRoutines: false, canManagePlans: false,
     active: true, createdAt: now, updatedAt: now, tenant, ...overrides,
   };
 }

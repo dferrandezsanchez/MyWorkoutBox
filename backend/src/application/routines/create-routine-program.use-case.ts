@@ -1,7 +1,7 @@
 import type { AuditLogRepository, MembershipRepository, RoutineProgramRepository, RoutineTemplateRepository } from '../../domain/repositories';
 import type { RoutineProgram } from '../../domain/shared/entities';
 import { normalizeRoutineProgramInput, type RoutineProgramInputDto } from './routine-dtos';
-import { requireRoutineManager } from './routine-permissions';
+import { requirePermission } from '../auth/permissions';
 import { assertPlanTemplatesAvailable } from './routine-rules';
 
 export class CreateRoutineProgramUseCase {
@@ -13,7 +13,7 @@ export class CreateRoutineProgramUseCase {
   ) {}
 
   async execute(tenantId: string, actorUserId: string, input: RoutineProgramInputDto): Promise<RoutineProgram> {
-    await requireRoutineManager(this.memberships, tenantId, actorUserId);
+    await requirePermission(this.memberships, tenantId, actorUserId, 'plans');
     const data = normalizeRoutineProgramInput(input);
     await assertPlanTemplatesAvailable(this.templates, tenantId, data.templateIds);
     const program = await this.programs.create({ ...data, tenantId, createdById: actorUserId });

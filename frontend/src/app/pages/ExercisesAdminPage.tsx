@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Dumbbell, Library, Pencil, Power, Search, ToggleLeft, ToggleRight } from 'lucide-react';
+import { useCan, useIsAdmin } from '@features/auth/hooks/useCan';
 import { useExercises, useCreateExercise, useUpdateExercise, useSetExerciseStatus } from '@features/exercises/hooks/useExercises';
 import ExerciseForm from '@features/exercises/components/ExerciseForm';
 import { ExerciseLibraryDialog } from '@features/exercises/components/ExerciseLibraryDialog';
@@ -34,6 +35,8 @@ export default function ExercisesAdminPage() {
   const createMutation = useCreateExercise();
   const updateMutation = useUpdateExercise();
   const statusMutation = useSetExerciseStatus();
+  const isAdmin = useIsAdmin();
+  const canEdit = useCan('exercises');
 
   const [showCreate, setShowCreate] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -72,8 +75,8 @@ export default function ExercisesAdminPage() {
         eyebrow="Gestión del centro"
         title="Ejercicios"
         description="Mantén el catálogo que se muestra en los perfiles de cliente."
-        actionLabel="Nuevo ejercicio"
-        onAction={() => setShowCreate(true)}
+        actionLabel={canEdit ? 'Nuevo ejercicio' : undefined}
+        onAction={canEdit ? () => setShowCreate(true) : undefined}
       />
 
       <ManagementSummary items={[
@@ -88,10 +91,12 @@ export default function ExercisesAdminPage() {
           <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" size={18} />
           <TextInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar ejercicio" className="w-full rounded-full pl-11" />
         </label>
-        <Button variant="secondary" onClick={() => setShowLibrary(true)} className="inline-flex items-center justify-center gap-2">
-          <Library size={16} />
-          Añadir desde la biblioteca
-        </Button>
+        {isAdmin && (
+          <Button variant="secondary" onClick={() => setShowLibrary(true)} className="inline-flex items-center justify-center gap-2">
+            <Library size={16} />
+            Añadir desde la biblioteca
+          </Button>
+        )}
       </div>
 
       {importMessage && (
@@ -103,11 +108,13 @@ export default function ExercisesAdminPage() {
       {!exercises || exercises.length === 0 ? (
         <ManagementSection title="Catálogo de ejercicios" meta="0 ejercicios">
           <div className="space-y-4 p-4">
-            <EmptyState title="Aún no hay ejercicios" description="Empieza con los básicos de la biblioteca o crea el tuyo." />
-            <Button variant="primary" onClick={() => setShowLibrary(true)} className="inline-flex w-full items-center justify-center gap-2">
-              <Library size={16} />
-              Añadir desde la biblioteca
-            </Button>
+            <EmptyState title="Aún no hay ejercicios" description={isAdmin ? 'Empieza con los básicos de la biblioteca o crea el tuyo.' : undefined} />
+            {isAdmin && (
+              <Button variant="primary" onClick={() => setShowLibrary(true)} className="inline-flex w-full items-center justify-center gap-2">
+                <Library size={16} />
+                Añadir desde la biblioteca
+              </Button>
+            )}
           </div>
         </ManagementSection>
       ) : sections.length === 0 ? (
@@ -120,7 +127,7 @@ export default function ExercisesAdminPage() {
               const unit = UNIT_LABELS[ex.defaultUnit] ?? ex.defaultUnit;
               return (
                 <div key={ex.id} className="flex items-center gap-2 py-2.5 pl-3 pr-2 transition-colors duration-150 hover:bg-white/[0.02] sm:gap-3 sm:px-5 sm:py-3">
-                  <button type="button" onClick={() => setEditingExercise(ex)} className="group flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-ring">
+                  <button type="button" disabled={!canEdit} onClick={() => setEditingExercise(ex)} className="group flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-ring">
                     <RowIcon icon={Dumbbell} tone={ex.status === 'ACTIVE' ? 'primary' : 'muted'} />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-text-primary transition-colors duration-150 group-hover:text-primary-soft">{ex.name}</span>
@@ -136,8 +143,8 @@ export default function ExercisesAdminPage() {
                     </span>
                   </button>
                   <div className="flex shrink-0 gap-2">
-                    <IconAction label={`Editar ${ex.name}`} onClick={() => setEditingExercise(ex)}><Pencil size={16} /></IconAction>
-                    <IconAction label={ex.status === 'ACTIVE' ? `Desactivar ${ex.name}` : `Activar ${ex.name}`} tone={ex.status === 'ACTIVE' ? 'danger' : 'default'} onClick={() => statusMutation.mutate({ id: ex.id, status: ex.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}><Power size={16} /></IconAction>
+                    {canEdit && <IconAction label={`Editar ${ex.name}`} onClick={() => setEditingExercise(ex)}><Pencil size={16} /></IconAction>}
+                    {isAdmin && <IconAction label={ex.status === 'ACTIVE' ? `Desactivar ${ex.name}` : `Activar ${ex.name}`} tone={ex.status === 'ACTIVE' ? 'danger' : 'default'} onClick={() => statusMutation.mutate({ id: ex.id, status: ex.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}><Power size={16} /></IconAction>}
                   </div>
                 </div>
               );
@@ -172,7 +179,7 @@ export default function ExercisesAdminPage() {
                   setEditingExercise(null);
                 }}
                 submitLabel="Guardar"
-                showStatus
+                showStatus={isAdmin}
               />
           </Dialog>
         )}

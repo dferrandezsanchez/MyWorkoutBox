@@ -28,7 +28,7 @@ vi.mock('@features/trainers/hooks/useTrainers', () => ({
 
 function staff(id: string, name: string, overrides: Partial<Trainer> = {}): Trainer {
   return {
-    id, name, email: `${id}@gym.com`, role: 'TRAINER', canManageRoutines: false, active: true,
+    id, name, email: `${id}@gym.com`, role: 'TRAINER', canManageClients: false, canManageExercises: false, canManageRoutines: false, canManagePlans: false, active: true,
     createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', ...overrides,
   };
 }
@@ -61,32 +61,51 @@ describe('TrainersAdminPage staff access', () => {
     render(<TrainersAdminPage />);
 
     expect(screen.getByRole('heading', { name: 'Equipo' })).toBeInTheDocument();
-    expect(screen.getAllByText('Administrador')).toHaveLength(2);
-    expect(screen.getAllByText('Entrenador')).toHaveLength(1);
+    expect(screen.getAllByText('Administrador')).toHaveLength(4);
+    expect(screen.getAllByText('Entrenador')).toHaveLength(2);
     expect(screen.getByText('(tú)')).toBeInTheDocument();
   });
 
-  it('shows the routine permission always on for admins and toggles it for trainers', async () => {
+  it('shows the permissions matrix with admins locked on', () => {
+    render(<TrainersAdminPage />);
+
+    for (const label of ['Clientes', 'Ejercicios', 'Rutinas', 'Planes']) {
+      const adminSwitch = screen.getByRole('switch', { name: `Permiso ${label} de Berta Admin` });
+      expect(adminSwitch).toBeChecked();
+      expect(adminSwitch).toBeDisabled();
+    }
+    expect(screen.getByRole('heading', { name: 'Permisos del equipo' })).toBeInTheDocument();
+    expect(screen.getAllByText('Los administradores tienen todos los permisos').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Rápido')).not.toBeInTheDocument();
+  });
+
+  it('toggles a single permission for a trainer and confirms success', async () => {
     const user = userEvent.setup();
     render(<TrainersAdminPage />);
 
-    const adminSwitch = screen.getByRole('switch', { name: 'Gestiona rutinas: Berta Admin' });
-    expect(adminSwitch).toBeChecked();
-    expect(adminSwitch).toBeDisabled();
+    const clients = screen.getByRole('switch', { name: 'Permiso Clientes de Carlos Entrenador' });
+    expect(clients).not.toBeChecked();
+    await user.click(clients);
 
-    const trainerSwitch = screen.getByRole('switch', { name: 'Gestiona rutinas: Carlos Entrenador' });
-    expect(trainerSwitch).not.toBeChecked();
-    await user.click(trainerSwitch);
-
-    expect(mocks.accessAsync).toHaveBeenCalledWith({ id: 'trainer-1', data: { canManageRoutines: true } });
+    expect(mocks.accessAsync).toHaveBeenCalledWith({ id: 'trainer-1', data: { canManageClients: true } });
+    expect(await screen.findByRole('status')).toHaveTextContent('Permisos de Carlos Entrenador actualizados');
   });
 
-  it('disables the switch of the trainer whose access is being saved', () => {
+  it('shows the API error when saving permissions fails', async () => {
+    mocks.accessAsync.mockRejectedValue(new Error('Sin conexión'));
+    const user = userEvent.setup();
+    render(<TrainersAdminPage />);
+
+    await user.click(screen.getByRole('switch', { name: 'Permiso Planes de Carlos Entrenador' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('disables the switches of the trainer whose access is being saved', () => {
     mocks.accessState.isPending = true;
     mocks.accessState.variables = { id: 'trainer-1' };
     render(<TrainersAdminPage />);
 
-    expect(screen.getByRole('switch', { name: 'Gestiona rutinas: Carlos Entrenador' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Permiso Rutinas de Carlos Entrenador' })).toBeDisabled();
   });
 
   it('promotes a trainer after confirming', async () => {

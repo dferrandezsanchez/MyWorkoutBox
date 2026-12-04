@@ -13,13 +13,13 @@ const mocks = vi.hoisted(() => ({
   setStatus: vi.fn(),
 }));
 
+vi.mock('@features/auth/hooks/useCan', () => ({ useCan: (permission: string) => mocks.canManage(permission), useIsAdmin: () => true }));
 vi.mock('@app/layout/AppShell', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('@features/exercises/hooks/useExercises', () => ({
   useExercises: () => ({ data: [squat], isLoading: false }),
 }));
 vi.mock('@features/routines/hooks/useRoutines', () => ({
   useRoutine: mocks.useRoutine,
-  useCanManageRoutines: mocks.canManage,
   useSaveRoutine: () => ({ mutateAsync: mocks.save }),
   useSetRoutineStatus: () => ({ mutateAsync: mocks.setStatus, isPending: false }),
 }));

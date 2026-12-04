@@ -175,6 +175,77 @@ describe('starting sessions from routines', () => {
   });
 });
 
+describe('repeating a completed session', () => {
+  const sourceExercises = ['ex-b', 'ex-off', 'ex-a'].map((id, index) => ({
+    id: `src-${id}`, sessionId: 'source-1', exerciseId: id, position: index + 1, createdAt: now,
+    exercise: allExercises.get(id)!, series: [previous],
+  }));
+  const sourceBase = {
+    id: 'source-1', tenantId: 'tenant-1', clientId: 'client-other', trainerId: 'trainer-2', status: TrainingSessionStatus.COMPLETED,
+    startedAt: now, completedAt: now, notes: null, routineTemplateId: null, routinePlanId: null, routinePlanPosition: null,
+    createdAt: now, updatedAt: now, client, trainerName: 'Otro', exercises: sourceExercises,
+  } as TrainingSessionDetail;
+
+  function setupRepeat(options: { source?: Partial<TrainingSessionDetail>; active?: boolean; clientStatus?: Status } = {}) {
+    const source = { ...sourceBase, ...options.source } as TrainingSessionDetail;
+    let created: TrainingSessionDetail | null = null;
+    const sessions = {
+      findActiveByTrainer: vi.fn(async () => (options.active ? source : null)),
+      findDetail: vi.fn(async (tenantId: string, id: string) => {
+        if (created && id === created.id) return created;
+        return id === source.id && tenantId === source.tenantId ? source : null;
+      }),
+      create: vi.fn(async (data) => {
+        created = { ...sourceBase, id: 'session-new', status: TrainingSessionStatus.ACTIVE, completedAt: null, exercises: [], ...data };
+        return created;
+      }),
+      addExercise: vi.fn(async (sessionId: string, exerciseId: string) => {
+        const item = { id: `row-${exerciseId}`, sessionId, exerciseId, position: created!.exercises.length + 1, createdAt: now };
+        created = { ...created!, exercises: [...created!.exercises, { ...item, exercise: allExercises.get(exerciseId)!, series: [] }] };
+        return item;
+      }),
+      findPreviousSeries: vi.fn(async () => [previous]),
+    } as unknown as TrainingSessionRepository;
+    const clients = { findById: vi.fn(async (_t: string, id: string) => (id === client.id ? { ...client, status: options.clientStatus ?? Status.ACTIVE } : null)) } as unknown as ClientRepository;
+    const auditLogs = { create: vi.fn() } as unknown as AuditLogRepository;
+    const start = new StartTrainingSessionUseCase(sessions, clients, auditLogs, { now: () => now }, {} as RoutineTemplateRepository, {} as ClientRoutinePlanRepository);
+    return { sessions, auditLogs, start };
+  }
+
+  it('copies the exercises in order without series, skipping inactive ones, for any client of the tenant', async () => {
+    const deps = setupRepeat();
+    const session = await deps.start.execute('tenant-1', 'trainer-1', { clientId: client.id, mode: 'repeat', sourceSessionId: 'source-1' });
+    expect(deps.sessions.create).toHaveBeenCalledWith({ tenantId: 'tenant-1', clientId: client.id, trainerId: 'trainer-1', startedAt: now });
+    expect(session?.exercises.map((item) => item.exerciseId)).toEqual(['ex-b', 'ex-a']);
+    expect(session?.exercises.every((item) => item.series.length === 0)).toBe(true);
+    expect(session?.exercises[0].previousSeries).toEqual([previous]);
+    expect(deps.auditLogs.create).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'START', metadata: JSON.stringify({ mode: 'repeat', sourceSessionId: 'source-1' }),
+    }));
+  });
+
+  it('requires a source session that exists in the tenant', async () => {
+    const deps = setupRepeat();
+    await expect(deps.start.execute('tenant-1', 'trainer-1', { clientId: client.id, mode: 'repeat' })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(deps.start.execute('tenant-1', 'trainer-1', { clientId: client.id, mode: 'repeat', sourceSessionId: 'missing' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(deps.start.execute('tenant-2', 'trainer-1', { clientId: client.id, mode: 'repeat', sourceSessionId: 'source-1' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(deps.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a source that is not completed', async () => {
+    const deps = setupRepeat({ source: { status: TrainingSessionStatus.ACTIVE } });
+    await expect(deps.start.execute('tenant-1', 'trainer-1', { clientId: client.id, mode: 'repeat', sourceSessionId: 'source-1' })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(deps.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects inactive target clients and trainers with an active session', async () => {
+    const inactive = setupRepeat({ clientStatus: Status.INACTIVE });
+    await expect(inactive.start.execute('tenant-1', 'trainer-1', { clientId: client.id, mode: 'repeat', sourceSessionId: 'source-1' })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    const busy = setupRepeat({ active: true });
+    await expect(busy.start.execute('tenant-1', 'trainer-1', { clientId: client.id, mode: 'repeat', sourceSessionId: 'source-1' })).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+});
+
 describe('advancing the client plan', () => {
   const series = [{ ...previous, id: 'new-1' }];
   const withSeries = (position: number) => ({

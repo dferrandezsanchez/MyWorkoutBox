@@ -10,7 +10,7 @@ import type { ClientRoutinePlan } from '../../domain/shared/entities';
 import { Status } from '../../domain/shared/enums';
 import { badRequest } from '../../domain/shared/errors';
 import { parseClientRoutinePlanAssignment, parseNextPosition, type ClientRoutinePlanInputDto } from './routine-dtos';
-import { requireRoutineManager } from './routine-permissions';
+import { requirePermission } from '../auth/permissions';
 import { assertPlanTemplatesAvailable, findClientOrThrow } from './routine-rules';
 
 type PlanData = Omit<Parameters<ClientRoutinePlanRepository['replaceActive']>[0], 'tenantId' | 'clientId' | 'createdById'>;
@@ -30,7 +30,7 @@ export class AssignClientRoutinePlanUseCase {
    * its own ordered sequence of templates (`templateIds`).
    */
   async execute(tenantId: string, actorUserId: string, clientId: string, input: ClientRoutinePlanInputDto): Promise<ClientRoutinePlan> {
-    await requireRoutineManager(this.memberships, tenantId, actorUserId);
+    await requirePermission(this.memberships, tenantId, actorUserId, 'plans');
     const client = await findClientOrThrow(this.clients, tenantId, clientId);
     if (client.status !== Status.ACTIVE) throw badRequest('El cliente no está activo');
     const assignment = parseClientRoutinePlanAssignment(input);

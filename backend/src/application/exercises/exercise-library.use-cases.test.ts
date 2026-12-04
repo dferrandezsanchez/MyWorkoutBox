@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EXERCISE_LIBRARY, STARTER_EXERCISES } from '../../domain/exercise-library';
-import type { CreateExerciseData, ExerciseRepository } from '../../domain/repositories';
+import type { CreateExerciseData, ExerciseRepository, MembershipRepository } from '../../domain/repositories';
 import type { Exercise } from '../../domain/shared/entities';
-import { Status } from '../../domain/shared/enums';
+import { Role, Status } from '../../domain/shared/enums';
 import { CreateExerciseUseCase } from './create-exercise.use-case';
 import { normalizeExerciseName } from './exercise-library-data';
 import { ImportExerciseLibraryUseCase, MAX_LIBRARY_IMPORT } from './import-exercise-library.use-case';
@@ -113,21 +113,22 @@ describe('ImportExerciseLibraryUseCase', () => {
 describe('exercise muscle group input', () => {
   it('accepts a known group, treats empty as none and rejects anything else', async () => {
     const { repo } = repository([exercise({ id: 'a' })]);
-    const create = new CreateExerciseUseCase(repo);
-    const update = new UpdateExerciseUseCase(repo);
+    const admin = { findActiveByUserAndTenant: vi.fn(async () => ({ role: Role.ADMIN, active: true })) } as unknown as MembershipRepository;
+    const create = new CreateExerciseUseCase(repo, admin);
+    const update = new UpdateExerciseUseCase(repo, admin);
     const base = { name: 'Mío', category: 'strength', defaultUnit: 'kg' as const };
 
-    await create.execute('t1', { ...base, muscleGroup: 'chest' });
-    await create.execute('t1', { ...base, muscleGroup: '' });
-    await create.execute('t1', base);
+    await create.execute('t1', { ...base, muscleGroup: 'chest' }, 'u1');
+    await create.execute('t1', { ...base, muscleGroup: '' }, 'u1');
+    await create.execute('t1', base, 'u1');
     expect(vi.mocked(repo.create).mock.calls.map(([, data]) => data.muscleGroup)).toEqual(['chest', null, undefined]);
 
-    await update.execute('t1', 'a', { muscleGroup: 'legs' });
-    await update.execute('t1', 'a', { muscleGroup: null });
-    await update.execute('t1', 'a', { name: 'Solo nombre' });
+    await update.execute('t1', 'a', { muscleGroup: 'legs' }, 'u1');
+    await update.execute('t1', 'a', { muscleGroup: null }, 'u1');
+    await update.execute('t1', 'a', { name: 'Solo nombre' }, 'u1');
     expect(vi.mocked(repo.update).mock.calls.map(([, , data]) => data)).toEqual([{ muscleGroup: 'legs' }, { muscleGroup: null }, { name: 'Solo nombre' }]);
 
-    await expect(create.execute('t1', { ...base, muscleGroup: 'brazos' })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-    await expect(update.execute('t1', 'a', { muscleGroup: 'brazos' })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(create.execute('t1', { ...base, muscleGroup: 'brazos' }, 'u1')).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(update.execute('t1', 'a', { muscleGroup: 'brazos' }, 'u1')).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 });

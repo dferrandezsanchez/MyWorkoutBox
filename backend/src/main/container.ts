@@ -42,6 +42,7 @@ import {
 import {
   AssignClientRoutinePlanUseCase,
   CreateRoutineProgramUseCase,
+  CreateRoutineTemplateFromSessionUseCase,
   CreateRoutineTemplateUseCase,
   GetClientRoutinePlanUseCase,
   GetRoutineProgramUseCase,
@@ -135,8 +136,8 @@ export function createContainer() {
     clients: {
       list: new ListClientsUseCase(clients),
       get: new GetClientUseCase(clients),
-      create: new CreateClientUseCase(clients, auditLogs, measurements, tenants, clock),
-      update: new UpdateClientUseCase(clients, auditLogs),
+      create: new CreateClientUseCase(clients, auditLogs, measurements, tenants, memberships, clock),
+      update: new UpdateClientUseCase(clients, auditLogs, memberships),
       setStatus: new SetClientStatusUseCase(clients, auditLogs),
       exportData: new ExportClientUseCase(clients, performances, trainingSessions, auditLogs, measurements),
       anonymize: new AnonymizeClientUseCase(clients, auditLogs, measurements),
@@ -145,8 +146,8 @@ export function createContainer() {
     exercises: {
       list: new ListExercisesUseCase(exercises),
       get: new GetExerciseUseCase(exercises),
-      create: new CreateExerciseUseCase(exercises),
-      update: new UpdateExerciseUseCase(exercises),
+      create: new CreateExerciseUseCase(exercises, memberships),
+      update: new UpdateExerciseUseCase(exercises, memberships),
       setStatus: new SetExerciseStatusUseCase(exercises),
       listLibrary: new ListExerciseLibraryUseCase(exercises),
       importLibrary: new ImportExerciseLibraryUseCase(exercises),
@@ -175,6 +176,7 @@ export function createContainer() {
       list: new ListRoutineTemplatesUseCase(routineTemplates),
       get: new GetRoutineTemplateUseCase(routineTemplates),
       create: new CreateRoutineTemplateUseCase(routineTemplates, exercises, memberships, auditLogs),
+      createFromSession: new CreateRoutineTemplateFromSessionUseCase(routineTemplates, trainingSessions, exercises, memberships, auditLogs),
       update: new UpdateRoutineTemplateUseCase(routineTemplates, exercises, memberships, auditLogs),
       setStatus: new SetRoutineTemplateStatusUseCase(routineTemplates, memberships, auditLogs),
       getClientPlan: new GetClientRoutinePlanUseCase(routinePlans, clients),

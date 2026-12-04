@@ -94,13 +94,16 @@ export const openApiDocument: OpenApiDocument = {
       },
       User: {
         type: 'object',
-        required: ['id', 'name', 'email', 'role', 'canManageRoutines', 'tenantId', 'organizationId'],
+        required: ['id', 'name', 'email', 'role', 'canManageClients', 'canManageExercises', 'canManageRoutines', 'canManagePlans', 'tenantId', 'organizationId'],
         properties: {
           id: { type: 'string' },
           name: { type: 'string' },
           email: { type: 'string', format: 'email' },
           role: { $ref: '#/components/schemas/Role' },
-          canManageRoutines: { type: 'boolean', description: 'Effective routine permission in the current tenant. Always true for ADMIN.' },
+          canManageClients: { type: 'boolean', description: 'Effective permission to create and edit clients. Always true for ADMIN.' },
+          canManageExercises: { type: 'boolean', description: 'Effective permission to create and edit exercises. Always true for ADMIN.' },
+          canManageRoutines: { type: 'boolean', description: 'Effective permission to manage routine templates. Always true for ADMIN.' },
+          canManagePlans: { type: 'boolean', description: 'Effective permission to manage routine programs and client routine plans. Always true for ADMIN.' },
           tenantId: { type: 'string' },
           organizationId: { type: 'string' },
         },
@@ -352,11 +355,12 @@ export const openApiDocument: OpenApiDocument = {
           clientId: { type: 'string' },
           mode: {
             type: 'string',
-            enum: ['free', 'plan', 'template'],
+            enum: ['free', 'plan', 'template', 'repeat'],
             default: 'free',
-            description: 'free: empty session. plan: next routine of the client active plan (advances on completion). template: any active routine template.',
+            description: 'free: empty session. plan: next routine of the client active plan (advances on completion). template: any active routine template. repeat: copies the exercises (without series) of a COMPLETED session of the center, for the given active client.',
           },
           templateId: { type: 'string', description: 'Required when mode is "template".' },
+          sourceSessionId: { type: 'string', description: 'Required when mode is "repeat": a COMPLETED session of the center.' },
         },
       },
       SessionStartOptions: {
@@ -543,13 +547,16 @@ export const openApiDocument: OpenApiDocument = {
       Trainer: {
         type: 'object',
         description: 'Staff member of the center (ADMIN or TRAINER membership).',
-        required: ['id', 'name', 'email', 'role', 'canManageRoutines', 'active'],
+        required: ['id', 'name', 'email', 'role', 'canManageClients', 'canManageExercises', 'canManageRoutines', 'canManagePlans', 'active'],
         properties: {
           id: { type: 'string' },
           name: { type: 'string' },
           email: { type: 'string', format: 'email' },
           role: { $ref: '#/components/schemas/Role' },
-          canManageRoutines: { type: 'boolean', description: 'Effective routine permission. Always true for ADMIN.' },
+          canManageClients: { type: 'boolean', description: 'Effective permission to create and edit clients. Always true for ADMIN.' },
+          canManageExercises: { type: 'boolean', description: 'Effective permission to create and edit exercises. Always true for ADMIN.' },
+          canManageRoutines: { type: 'boolean', description: 'Effective permission to manage routine templates. Always true for ADMIN.' },
+          canManagePlans: { type: 'boolean', description: 'Effective permission to manage routine programs and client routine plans. Always true for ADMIN.' },
           active: { type: 'boolean' },
           createdAt: { type: 'string', format: 'date-time' },
           updatedAt: { type: 'string', format: 'date-time' },
@@ -568,7 +575,10 @@ export const openApiDocument: OpenApiDocument = {
         minProperties: 1,
         properties: {
           role: { $ref: '#/components/schemas/Role' },
+          canManageClients: { type: 'boolean' },
+          canManageExercises: { type: 'boolean' },
           canManageRoutines: { type: 'boolean' },
+          canManagePlans: { type: 'boolean' },
         },
       },
       TrainerCreateInput: {
@@ -1223,7 +1233,7 @@ Object.assign(openApiDocument.paths, {
     patch: {
       tags: ['Trainers'],
       security: [{ bearerAuth: [] }],
-      summary: 'Change a staff member role or routine permission',
+      summary: 'Change a staff member role or permissions (clients, exercises, routines, plans)',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/StaffAccessInput' } } } },
       responses: {
@@ -1253,9 +1263,17 @@ Object.assign(openApiDocument.paths, {
       responses: { 200: { description: 'Routine templates', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/RoutineTemplate' } } } } }, ...authResponses },
     },
     post: {
-      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Create a routine template (routine managers)',
+      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Create a routine template (requires permission)',
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineTemplateInput' } } } },
       responses: { 201: { description: 'Routine template created', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineTemplate' } } } }, 400: { $ref: '#/components/responses/BadRequest' }, ...adminResponses },
+    },
+  },
+  '/routines/from-session': {
+    post: {
+      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Create a routine template from a completed session (requires permission)',
+      description: 'Copies the active exercises of the session in order, without duplicates, preloading target sets and the most repeated repetitions.',
+      requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['sessionId', 'name'], properties: { sessionId: { type: 'string' }, name: { type: 'string', maxLength: 191 } } } } } },
+      responses: { 201: { description: 'Routine template created', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineTemplate' } } } }, 400: { $ref: '#/components/responses/BadRequest' }, 404: { $ref: '#/components/responses/NotFound' }, ...adminResponses },
     },
   },
   '/routines/{id}': {
@@ -1265,7 +1283,7 @@ Object.assign(openApiDocument.paths, {
       responses: { 200: { description: 'Routine template', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineTemplate' } } } }, 404: { $ref: '#/components/responses/NotFound' }, ...authResponses },
     },
     put: {
-      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Replace name, notes and ordered exercises of a routine template (routine managers)',
+      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Replace name, notes and ordered exercises of a routine template (requires permission)',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineTemplateInput' } } } },
       responses: { 200: { description: 'Routine template updated', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineTemplate' } } } }, 400: { $ref: '#/components/responses/BadRequest' }, ...adminResponses },
@@ -1273,7 +1291,7 @@ Object.assign(openApiDocument.paths, {
   },
   '/routines/{id}/status': {
     patch: {
-      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Archive or restore a routine template (routine managers)',
+      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Archive or restore a routine template (requires permission)',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/StatusInput' } } } },
       responses: { 200: { description: 'Routine template updated', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineTemplate' } } } }, ...adminResponses },
@@ -1286,20 +1304,20 @@ Object.assign(openApiDocument.paths, {
       responses: { 200: { description: 'Active routine plan, or null when none is assigned', content: { 'application/json': { schema: { $ref: '#/components/schemas/ClientRoutinePlan', nullable: true } } } }, ...authResponses },
     },
     put: {
-      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Assign or replace the client routine plan (routine managers)',
+      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Assign or replace the client routine plan (requires permission)',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ClientRoutinePlanInput' } } } },
       responses: { 200: { description: 'Routine plan assigned', content: { 'application/json': { schema: { $ref: '#/components/schemas/ClientRoutinePlan' } } } }, 400: { $ref: '#/components/responses/BadRequest' }, ...adminResponses },
     },
     delete: {
-      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Remove (deactivate) the client routine plan (routine managers)',
+      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Remove (deactivate) the client routine plan (requires permission)',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       responses: { 204: { description: 'Routine plan removed' }, ...adminResponses },
     },
   },
   '/clients/{id}/routine-plan/next': {
     patch: {
-      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Choose which routine of the plan comes next (routine managers)',
+      tags: ['Routines'], security: [{ bearerAuth: [] }], summary: 'Choose which routine of the plan comes next (requires permission)',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/ClientRoutinePlanNextInput' } } } },
       responses: { 200: { description: 'Routine plan updated', content: { 'application/json': { schema: { $ref: '#/components/schemas/ClientRoutinePlan' } } } }, 400: { $ref: '#/components/responses/BadRequest' }, ...adminResponses },
@@ -1312,7 +1330,7 @@ Object.assign(openApiDocument.paths, {
       responses: { 200: { description: 'Routine programs', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/RoutineProgram' } } } } }, ...authResponses },
     },
     post: {
-      tags: ['Routine Programs'], security: [{ bearerAuth: [] }], summary: 'Create a routine program (routine managers)',
+      tags: ['Routine Programs'], security: [{ bearerAuth: [] }], summary: 'Create a routine program (requires permission)',
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineProgramInput' } } } },
       responses: { 201: { description: 'Routine program created', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineProgram' } } } }, 400: { $ref: '#/components/responses/BadRequest' }, ...adminResponses },
     },
@@ -1324,7 +1342,7 @@ Object.assign(openApiDocument.paths, {
       responses: { 200: { description: 'Routine program', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineProgram' } } } }, 404: { $ref: '#/components/responses/NotFound' }, ...authResponses },
     },
     put: {
-      tags: ['Routine Programs'], security: [{ bearerAuth: [] }], summary: 'Replace name, notes and ordered templates of a routine program (routine managers)',
+      tags: ['Routine Programs'], security: [{ bearerAuth: [] }], summary: 'Replace name, notes and ordered templates of a routine program (requires permission)',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineProgramInput' } } } },
       responses: { 200: { description: 'Routine program updated; clients following it see the change live', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineProgram' } } } }, 400: { $ref: '#/components/responses/BadRequest' }, ...adminResponses },
@@ -1332,7 +1350,7 @@ Object.assign(openApiDocument.paths, {
   },
   '/routine-programs/{id}/status': {
     patch: {
-      tags: ['Routine Programs'], security: [{ bearerAuth: [] }], summary: 'Archive or restore a routine program (routine managers). Archived programs cannot be newly assigned; clients already following keep working.',
+      tags: ['Routine Programs'], security: [{ bearerAuth: [] }], summary: 'Archive or restore a routine program (requires permission). Archived programs cannot be newly assigned; clients already following keep working.',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/StatusInput' } } } },
       responses: { 200: { description: 'Routine program updated', content: { 'application/json': { schema: { $ref: '#/components/schemas/RoutineProgram' } } } }, ...adminResponses },
@@ -1350,8 +1368,8 @@ Object.assign(openApiDocument.paths, {
 type OperationMetadata = {
   operationId: string;
   roles?: Array<'ADMIN' | 'TRAINER'>;
-  /** Extra membership permission required on top of the role (TRAINER with canManageRoutines). */
-  permission?: 'canManageRoutines';
+  /** Extra membership permission required on top of the role (TRAINER with the matching flag). */
+  permission?: 'canManageClients' | 'canManageExercises' | 'canManageRoutines' | 'canManagePlans';
 };
 
 const operationMetadata: Record<string, OperationMetadata> = {
@@ -1365,9 +1383,9 @@ const operationMetadata: Record<string, OperationMetadata> = {
   'GET /auth/tenant': { operationId: 'getCurrentTenant', roles: ['ADMIN', 'TRAINER'] },
   'PUT /auth/tenant': { operationId: 'updateCurrentTenant', roles: ['ADMIN'] },
   'GET /clients': { operationId: 'listClients', roles: ['ADMIN', 'TRAINER'] },
-  'POST /clients': { operationId: 'createClient', roles: ['ADMIN'] },
+  'POST /clients': { operationId: 'createClient', roles: ['ADMIN', 'TRAINER'], permission: 'canManageClients' },
   'GET /clients/{id}': { operationId: 'getClient', roles: ['ADMIN', 'TRAINER'] },
-  'PUT /clients/{id}': { operationId: 'updateClient', roles: ['ADMIN'] },
+  'PUT /clients/{id}': { operationId: 'updateClient', roles: ['ADMIN', 'TRAINER'], permission: 'canManageClients' },
   'PATCH /clients/{id}/status': { operationId: 'updateClientStatus', roles: ['ADMIN'] },
   'GET /clients/{id}/export': { operationId: 'exportClientData', roles: ['ADMIN'] },
   'POST /clients/{id}/anonymize': { operationId: 'anonymizeClient', roles: ['ADMIN'] },
@@ -1379,11 +1397,11 @@ const operationMetadata: Record<string, OperationMetadata> = {
   'PUT /clients/{id}/measurements/{measurementId}': { operationId: 'updateClientMeasurement', roles: ['ADMIN', 'TRAINER'] },
   'DELETE /clients/{id}/measurements/{measurementId}': { operationId: 'deleteClientMeasurement', roles: ['ADMIN', 'TRAINER'] },
   'GET /exercises': { operationId: 'listExercises', roles: ['ADMIN', 'TRAINER'] },
-  'POST /exercises': { operationId: 'createExercise', roles: ['ADMIN'] },
+  'POST /exercises': { operationId: 'createExercise', roles: ['ADMIN', 'TRAINER'], permission: 'canManageExercises' },
   'GET /exercises/library': { operationId: 'listExerciseLibrary', roles: ['ADMIN'] },
   'POST /exercises/library/import': { operationId: 'importExerciseLibrary', roles: ['ADMIN'] },
   'GET /exercises/{id}': { operationId: 'getExercise', roles: ['ADMIN', 'TRAINER'] },
-  'PUT /exercises/{id}': { operationId: 'updateExercise', roles: ['ADMIN'] },
+  'PUT /exercises/{id}': { operationId: 'updateExercise', roles: ['ADMIN', 'TRAINER'], permission: 'canManageExercises' },
   'PATCH /exercises/{id}/status': { operationId: 'updateExerciseStatus', roles: ['ADMIN'] },
   'GET /clients/{clientId}/current-performances': { operationId: 'listCurrentPerformances', roles: ['ADMIN', 'TRAINER'] },
   'GET /clients/{clientId}/exercises/{exerciseId}/performances': { operationId: 'listPerformanceHistory', roles: ['ADMIN', 'TRAINER'] },
@@ -1400,18 +1418,19 @@ const operationMetadata: Record<string, OperationMetadata> = {
   'POST /training-sessions/{id}/complete': { operationId: 'completeTrainingSession', roles: ['ADMIN', 'TRAINER'] },
   'GET /routines': { operationId: 'listRoutineTemplates', roles: ['ADMIN', 'TRAINER'] },
   'POST /routines': { operationId: 'createRoutineTemplate', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
+  'POST /routines/from-session': { operationId: 'createRoutineTemplateFromSession', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
   'GET /routines/{id}': { operationId: 'getRoutineTemplate', roles: ['ADMIN', 'TRAINER'] },
   'PUT /routines/{id}': { operationId: 'updateRoutineTemplate', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
   'PATCH /routines/{id}/status': { operationId: 'updateRoutineTemplateStatus', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
   'GET /clients/{id}/routine-plan': { operationId: 'getClientRoutinePlan', roles: ['ADMIN', 'TRAINER'] },
-  'PUT /clients/{id}/routine-plan': { operationId: 'assignClientRoutinePlan', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
-  'DELETE /clients/{id}/routine-plan': { operationId: 'removeClientRoutinePlan', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
-  'PATCH /clients/{id}/routine-plan/next': { operationId: 'setClientRoutinePlanNext', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
+  'PUT /clients/{id}/routine-plan': { operationId: 'assignClientRoutinePlan', roles: ['ADMIN', 'TRAINER'], permission: 'canManagePlans' },
+  'DELETE /clients/{id}/routine-plan': { operationId: 'removeClientRoutinePlan', roles: ['ADMIN', 'TRAINER'], permission: 'canManagePlans' },
+  'PATCH /clients/{id}/routine-plan/next': { operationId: 'setClientRoutinePlanNext', roles: ['ADMIN', 'TRAINER'], permission: 'canManagePlans' },
   'GET /routine-programs': { operationId: 'listRoutinePrograms', roles: ['ADMIN', 'TRAINER'] },
-  'POST /routine-programs': { operationId: 'createRoutineProgram', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
+  'POST /routine-programs': { operationId: 'createRoutineProgram', roles: ['ADMIN', 'TRAINER'], permission: 'canManagePlans' },
   'GET /routine-programs/{id}': { operationId: 'getRoutineProgram', roles: ['ADMIN', 'TRAINER'] },
-  'PUT /routine-programs/{id}': { operationId: 'updateRoutineProgram', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
-  'PATCH /routine-programs/{id}/status': { operationId: 'updateRoutineProgramStatus', roles: ['ADMIN', 'TRAINER'], permission: 'canManageRoutines' },
+  'PUT /routine-programs/{id}': { operationId: 'updateRoutineProgram', roles: ['ADMIN', 'TRAINER'], permission: 'canManagePlans' },
+  'PATCH /routine-programs/{id}/status': { operationId: 'updateRoutineProgramStatus', roles: ['ADMIN', 'TRAINER'], permission: 'canManagePlans' },
   'GET /routine-programs/{id}/clients': { operationId: 'listRoutineProgramClients', roles: ['ADMIN', 'TRAINER'] },
   'GET /dashboard/overview': { operationId: 'getDashboardOverview', roles: ['ADMIN'] },
   'GET /trainers': { operationId: 'listTrainers', roles: ['ADMIN'] },
@@ -1434,7 +1453,7 @@ for (const [key, metadata] of Object.entries(operationMetadata)) {
     operation.description = `Requires a tenant-scoped JWT. Available to ${metadata.roles.join(' and ')} users.`;
     if (metadata.permission) {
       operation['x-required-permission'] = metadata.permission;
-      operation.description += ' Writes are limited to routine managers: ADMIN, or TRAINER with canManageRoutines.';
+      operation.description += ` Requires ADMIN, or TRAINER with ${metadata.permission}.`;
     }
     const responses = operation.responses as Record<string, unknown>;
     responses['401'] ??= { $ref: '#/components/responses/Unauthorized' };

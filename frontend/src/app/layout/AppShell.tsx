@@ -14,6 +14,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthUser } from '@features/auth/hooks/useAuthUser';
 import { useLogout } from '@features/auth/hooks/useLogout';
 import { useActiveSession } from '@features/training-sessions/hooks/useTrainingSessions';
+import { can } from '@shared/auth/permissions';
 import { getAuthUser } from '@features/auth/model/auth-store';
 import { ConfirmDialog } from '@shared/components/ui';
 import { BrandLogo, BrandMark } from '@shared/components/BrandLogo';
@@ -41,10 +42,13 @@ export function AppShell({
   const navigate = useNavigate();
   const location = useLocation();
   const user = getAuthUser();
-  const mode = getAppMode(`${location.pathname}${location.search}`);
+  const { data: fullUser } = useAuthUser();
+  const requestedMode = getAppMode(`${location.pathname}${location.search}`);
+  // Trainers reaching shared management pages (e.g. /admin/exercises) keep the trainer navigation.
+  const mode = requestedMode === 'admin' && (fullUser ?? user)?.role !== 'ADMIN' ? 'trainer' : requestedMode;
   const isAdminMode = mode === 'admin';
   const modeHome = getModePath(mode);
-  const { data: fullUser } = useAuthUser();
+  const canManageExercises = can(fullUser ?? user, 'exercises');
   const { data: activeSession } = useActiveSession();
   const { tenant } = useActiveTenant();
   const logout = useLogout();
@@ -93,6 +97,15 @@ export function AppShell({
           icon: ClipboardList,
           active: location.pathname.startsWith('/routines'),
         },
+        ...(canManageExercises
+          ? [{
+              label: 'Ejercicios',
+              tourId: 'trainer-exercises',
+              path: '/admin/exercises',
+              icon: Dumbbell,
+              active: location.pathname.startsWith('/admin/exercises'),
+            }]
+          : []),
         {
           label: activeSession ? 'Sesión activa' : 'Nueva sesión',
           mobileLabel: activeSession ? 'En curso' : 'Entrenar',
@@ -119,7 +132,10 @@ export function AppShell({
     .filter((item): item is (typeof navItems)[number] => Boolean(item));
   const mobileMenuLinks = isAdminMode
     ? [{ label: 'Ajustes del centro', path: '/admin/settings', icon: SlidersHorizontal }]
-    : [{ label: 'Rutinas', path: '/routines', icon: ClipboardList }];
+    : [
+        { label: 'Rutinas', path: '/routines', icon: ClipboardList },
+        ...(canManageExercises ? [{ label: 'Ejercicios', path: '/admin/exercises', icon: Dumbbell }] : []),
+      ];
 
   const initials = (displayUser?.name || displayUser?.email || 'U').slice(0, 2).toUpperCase();
   const tenantName = tenant?.name ?? '';

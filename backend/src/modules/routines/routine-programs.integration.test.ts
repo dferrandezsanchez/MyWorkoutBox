@@ -58,7 +58,7 @@ beforeAll(async () => {
   await addMembership(manager.id, tenantId, Role.TRAINER);
   await prisma.userTenantMembership.update({
     where: { userId_tenantId: { userId: manager.id, tenantId } },
-    data: { canManageRoutines: true },
+    data: { canManageRoutines: true, canManagePlans: true },
   });
   const otherAdmin = await createUser('other', Role.ADMIN);
   await addMembership(otherAdmin.id, otherTenantId, Role.ADMIN);

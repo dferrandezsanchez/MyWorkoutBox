@@ -79,7 +79,10 @@ model UserTenantMembership {
   userId    String   @db.VarChar(36)
   tenantId  String   @db.VarChar(36)
   role      String   @db.VarChar(32)
+  canManageClients Boolean @default(false)
+  canManageExercises Boolean @default(false)
   canManageRoutines Boolean @default(false)
+  canManagePlans Boolean @default(false)
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
