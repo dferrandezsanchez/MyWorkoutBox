@@ -84,31 +84,37 @@ export class StartTrainingSessionUseCase {
   }
 
   private async resolveOrigin(tenantId: string, clientId: string, mode: StartSessionMode, templateId?: string, sourceSessionId?: string): Promise<SessionOrigin> {
-    if (mode === 'repeat') {
-      if (!sourceSessionId || typeof sourceSessionId !== 'string') throw badRequest('La sesión de origen es obligatoria', ['sourceSessionId']);
-      const source = await this.sessions.findDetail(tenantId, sourceSessionId);
-      if (!source) throw notFound('Sesión no encontrada');
-      if (source.status !== TrainingSessionStatus.COMPLETED) throw badRequest('Solo se puede repetir una sesión finalizada', ['sourceSessionId']);
-      const exerciseIds = source.exercises
-        .filter((item) => item.exercise.status === Status.ACTIVE)
-        .map((item) => item.exerciseId);
-      return { template: null, exerciseIds: [...new Set(exerciseIds)], sourceSessionId };
-    }
-    if (mode === 'plan') {
-      const plan = await this.plans.findActiveByClient(tenantId, clientId);
-      const item = plan ? nextPlanItem(plan) : null;
-      if (!plan || !item) throw badRequest('El cliente no tiene una serie de rutinas activa', ['mode']);
-      const template = item.template ?? await this.templates.findById(tenantId, item.templateId);
-      if (!template || template.status !== Status.ACTIVE) throw badRequest('La rutina que toca no está activa', ['mode']);
-      return { template, routinePlanId: plan.id, routinePlanPosition: item.position };
-    }
-    if (mode === 'template') {
-      if (!templateId || typeof templateId !== 'string') throw badRequest('La rutina es obligatoria', ['templateId']);
-      const template = await this.templates.findById(tenantId, templateId);
-      if (!template) throw notFound('Rutina no encontrada');
-      if (template.status !== Status.ACTIVE) throw badRequest('La rutina no está activa', ['templateId']);
-      return { template };
-    }
+    if (mode === 'repeat') return this.resolveRepeatOrigin(tenantId, sourceSessionId);
+    if (mode === 'plan') return this.resolvePlanOrigin(tenantId, clientId);
+    if (mode === 'template') return this.resolveTemplateOrigin(tenantId, templateId);
     return { template: null };
+  }
+
+  private async resolveRepeatOrigin(tenantId: string, sourceSessionId?: string): Promise<SessionOrigin> {
+    if (!sourceSessionId || typeof sourceSessionId !== 'string') throw badRequest('La sesión de origen es obligatoria', ['sourceSessionId']);
+    const source = await this.sessions.findDetail(tenantId, sourceSessionId);
+    if (!source) throw notFound('Sesión no encontrada');
+    if (source.status !== TrainingSessionStatus.COMPLETED) throw badRequest('Solo se puede repetir una sesión finalizada', ['sourceSessionId']);
+    const exerciseIds = source.exercises
+      .filter((item) => item.exercise.status === Status.ACTIVE)
+      .map((item) => item.exerciseId);
+    return { template: null, exerciseIds: [...new Set(exerciseIds)], sourceSessionId };
+  }
+
+  private async resolvePlanOrigin(tenantId: string, clientId: string): Promise<SessionOrigin> {
+    const plan = await this.plans.findActiveByClient(tenantId, clientId);
+    const item = plan ? nextPlanItem(plan) : null;
+    if (!plan || !item) throw badRequest('El cliente no tiene una serie de rutinas activa', ['mode']);
+    const template = item.template ?? await this.templates.findById(tenantId, item.templateId);
+    if (!template || template.status !== Status.ACTIVE) throw badRequest('La rutina que toca no está activa', ['mode']);
+    return { template, routinePlanId: plan.id, routinePlanPosition: item.position };
+  }
+
+  private async resolveTemplateOrigin(tenantId: string, templateId?: string): Promise<SessionOrigin> {
+    if (!templateId || typeof templateId !== 'string') throw badRequest('La rutina es obligatoria', ['templateId']);
+    const template = await this.templates.findById(tenantId, templateId);
+    if (!template) throw notFound('Rutina no encontrada');
+    if (template.status !== Status.ACTIVE) throw badRequest('La rutina no está activa', ['templateId']);
+    return { template };
   }
 }
