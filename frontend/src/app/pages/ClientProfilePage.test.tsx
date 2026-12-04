@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   repeat: vi.fn(),
   repeatState: { isPending: false, isError: false },
   canManage: true,
+  canClients: true,
+  start: vi.fn(),
   saveRoutine: vi.fn(),
   saveState: { isPending: false, isError: false },
 }));
@@ -23,7 +25,7 @@ vi.mock('@app/layout/AppShell', () => ({ default: ({ children }: { children: Rea
 vi.mock('@features/clients/components/ClientGoalCard', () => ({ ClientGoalCard: () => null }));
 vi.mock('@features/measurements/components/MeasurementsSection', () => ({ MeasurementsSection: () => null }));
 vi.mock('@features/routines/components/ClientRoutinePlanSection', () => ({ ClientRoutinePlanSection: () => <h2>Plan de rutinas</h2> }));
-vi.mock('@features/auth/hooks/useCan', () => ({ useCan: (permission: string) => permission === 'routines' && mocks.canManage }));
+vi.mock('@features/auth/hooks/useCan', () => ({ useCan: (permission: string) => (permission === 'routines' && mocks.canManage) || (permission === 'clients' && mocks.canClients) }));
 vi.mock('@shared/tenant/useActiveTenant', () => ({ useActiveTenant: () => ({ tenant: { measurementsEnabled: false } }) }));
 vi.mock('@features/clients/hooks/useClients', () => ({
   useClient: () => ({ data: client, isLoading: false, isError: false }),
@@ -42,7 +44,7 @@ vi.mock('@features/performances/hooks/usePerformances', () => ({
 vi.mock('@features/training-sessions/hooks/useTrainingSessions', () => ({
   useActiveSession: () => ({ data: null }),
   useClientSessions: () => ({ data: sessions }),
-  useStartSession: () => ({ mutateAsync: vi.fn() }),
+  useStartSession: () => ({ mutateAsync: mocks.start }),
   useRepeatSession: () => ({ mutateAsync: mocks.repeat, ...mocks.repeatState }),
 }));
 
@@ -178,5 +180,19 @@ describe('ClientProfilePage', () => {
     render(<ClientProfilePage />);
     await userEvent.click(screen.getAllByRole('button', { name: /^Guardar como rutina la sesión del/ })[0]);
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo guardar la rutina');
+  });
+
+  it('starts a training session, goes back and opens the client editor', async () => {
+    mocks.start.mockResolvedValue({ id: 'sess-new' });
+    render(<ClientProfilePage />);
+    await userEvent.click(screen.getByRole('button', { name: /Iniciar entrenamiento/ }));
+    expect(mocks.start).toHaveBeenCalledWith('client-1');
+    expect(mocks.navigate).toHaveBeenCalledWith('/trainer/sessions/sess-new');
+    await userEvent.click(screen.getByRole('button', { name: /Volver/ }));
+    expect(mocks.navigate).toHaveBeenCalledWith(-1);
+    await userEvent.click(screen.getByRole('button', { name: /Editar cliente/ }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/admin/clients/client-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Ver histórico de Press banca' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/clients/client-1/exercises/e1');
   });
 });
